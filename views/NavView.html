@@ -100,6 +100,7 @@ dcModule('NavView', function () {
       if (DC.openAbsen && r === 'owner') a.push(['🕘', 'Absensi Karyawan', function () { DC.openAbsen(); }, info.attBadge]);
       if (DC.openGaji && r === 'owner') a.push(['💰', 'Gaji', function () { DC.openGaji(); }]);
       if (DC.openCamp && oa) a.push(['📣', 'Kampanye iklan', function () { DC.openCamp(); }]);
+      if (DC.openLead) a.push(['💬', 'Chat masuk', function () { DC.openLead(); }]);
       if (oa) a.push(['🛡️', r === 'owner' ? 'Kelola Pengguna' : 'Kelola Kurir', function () { $('btnUsers').click(); }]);
       if (r === 'owner') {
         a.push(['⚙️', 'Pengaturan', function () { $('setMsg').textContent = ''; show('v-set'); }]);
