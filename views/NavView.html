@@ -1,0 +1,210 @@
+<script>
+dcModule('NavView', function () {
+  var DC = window.DC = window.DC || {};
+  var css = document.createElement('style');
+  css.textContent = '#dcHam{position:relative;order:-2;flex:none;width:40px;height:40px;border-radius:12px;border:0;background:var(--brand3,#e2f2ef);box-shadow:none;padding:0;margin:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}'
+    + '#dcHam i{display:block;width:18px;height:2.5px;border-radius:3px;background:#0f4c4a}#dcHam .bdg{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#d9534f;color:#fff;font:700 11px/20px sans-serif;text-align:center;padding:0 5px}'
+    + '#dcNavOv{position:fixed;inset:0;background:rgba(24,50,45,.45);z-index:300;display:none}#dcNavOv.on{display:block}'
+    + '#dcNav{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);background:#fff;z-index:301;transform:translateX(-105%);transition:transform .22s ease;padding:18px 14px;overflow:auto;box-shadow:6px 0 28px rgba(24,50,45,.3)}#dcNav.on{transform:none}'
+    + '#dcNav h3{margin:2px 0 2px;font-size:17px;color:#0f4c4a}#dcNav .who{color:#68807a;font-size:13px;margin-bottom:12px}'
+    + '#dcNav button.it{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 6px;padding:13px 12px;border-radius:12px;background:#f4fbfa;color:#0f4c4a;font-weight:700;font-size:15px;text-align:left;border:0}'
+    + '#dcNav button.it:active{background:#e3f5f2}#dcNav button.it.out{background:#fdecea;color:#a52a24}#dcNav .ic{font-size:20px;width:26px;text-align:center}#dcNav .sep{height:1px;background:#e2f0ee;margin:10px 0}'
+    + '#dcNav .ver{margin-top:14px;padding-top:10px;border-top:1px solid #e2f0ee;font-size:12px;color:#85a39d;line-height:1.5}#dcNav .bd{margin-left:auto;background:#d9534f;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px}';
+  document.head.appendChild(css);
+  var ham = mk('button'); ham.id = 'dcHam'; ham.type = 'button'; ham.setAttribute('aria-label', 'Menu cepat'); ham.className = 'hidden';
+  ham.appendChild(mk('i')); ham.appendChild(mk('i')); ham.appendChild(mk('i'));
+  var ov = mk('div'); ov.id = 'dcNavOv'; var nav = mk('div'); nav.id = 'dcNav';
+  var brand = document.querySelector('.brand'); (brand || document.body).insertBefore(ham, brand ? brand.firstChild : null); document.body.appendChild(ov); document.body.appendChild(nav);
+  var info = { enabled: false, alerts: 0 };
+  function role() { return state.user && state.user.role; }
+  function place() {}
+  function paintHam() {
+    var vis = !!state.user && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden');
+    ham.classList.toggle('hidden', !vis); place();
+    var b = ham.querySelector('.bdg'); if (b) b.remove();
+    var nb = (info.alerts || 0) + (info.attBadge || 0);
+    if (vis && nb) ham.appendChild(mk('span', 'bdg', String(nb)));
+    if (typeof paintBell === 'function') { paintBell(); if (vis && Date.now() - (NT.at || 0) > 20000) ntfLoad(null, true); }
+  }
+  // ---------- lonceng notifikasi (pojok kanan atas) ----------
+  var bcss = document.createElement('style');
+  bcss.textContent = '#dcBell{position:relative;order:9;margin-left:auto;flex:none;width:40px;height:40px;border-radius:12px;border:0;background:var(--brand3,#e2f2ef);box-shadow:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1}'
+    + '#dcBell.hidden{display:none}#dcBell .bdg{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#d9534f;color:#fff;font:700 11px/20px sans-serif;text-align:center;padding:0 5px}'
+    + '#dcNtfOv{position:fixed;inset:0;background:rgba(24,50,45,.35);z-index:300;display:none}#dcNtfOv.on{display:block}'
+    + '#dcNtf{position:fixed;top:70px;right:10px;width:min(380px,94vw);max-height:72vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 14px 44px rgba(24,50,45,.35);z-index:301;display:none;padding:12px}#dcNtf.on{display:block}'
+    + '#dcNtf h3{margin:2px 4px 8px;font-size:17px;color:#0f4c4a;display:flex;align-items:center;justify-content:space-between;gap:8px}#dcNtf h3 button{width:auto;margin:0;padding:6px 10px;font-size:12px;border-radius:10px}'
+    + '#dcNtf .nt{display:block;width:100%;text-align:left;border:0;margin:0 0 6px;padding:10px 12px;border-radius:12px;background:#f4fbfa;color:#0f4c4a;font-size:14px;line-height:1.35}'
+    + '#dcNtf .nt.un{background:#fff4d6;box-shadow:inset 3px 0 0 #e0a100}#dcNtf .nt b{display:block;font-size:14px}#dcNtf .nt span{display:block;color:#68807a;font-size:13px;margin-top:2px;word-break:break-word}#dcNtf .nt small{display:block;color:#85a39d;font-size:11px;margin-top:3px}'
+    + '#dcNtf .em{color:#68807a;font-size:14px;padding:14px 6px;text-align:center}';
+  document.head.appendChild(bcss);
+  var bell = mk('button'); bell.id = 'dcBell'; bell.type = 'button'; bell.setAttribute('aria-label', 'Notifikasi'); bell.className = 'hidden'; bell.textContent = '🔔';
+  (brand || document.body).appendChild(bell);
+  var nov = mk('div'); nov.id = 'dcNtfOv'; var npn = mk('div'); npn.id = 'dcNtf'; document.body.appendChild(nov); document.body.appendChild(npn);
+  var NT = { unread: 0, items: [], at: 0 };
+  function ntfWhen(iso) {
+    try { var d = new Date(iso), p = function (n) { return String(n).padStart(2, '0'); };
+      var w = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);   // tampil WITA
+      return p(w.getDate()) + '/' + p(w.getMonth() + 1) + ' ' + p(w.getHours()) + ':' + p(w.getMinutes()) + ' WITA'; } catch (e) { return ''; }
+  }
+  function paintBell() {
+    var vis = !!state.user && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden');
+    bell.classList.toggle('hidden', !vis);
+    var b = bell.querySelector('.bdg'); if (b) b.remove();
+    var n = (NT.unread || 0) + (((role() === 'owner' || role() === 'admin') && info.alerts) ? 1 : 0);
+    if (vis && n) bell.appendChild(mk('span', 'bdg', String(NT.unread || '!')));
+    if (vis && !n) { /* tidak ada kabar */ }
+  }
+  async function ntfLoad(arg, quiet) {
+    if (!state.user) return;
+    var r = await call('ntf.list', arg || {}, { quiet: quiet !== false });
+    if (r && r.ok) { NT.unread = r.data.unread; NT.items = r.data.items; NT.at = Date.now(); paintBell(); if (npn.classList.contains('on')) drawNtf(); }
+  }
+  function closeNtf() { npn.classList.remove('on'); nov.classList.remove('on'); }
+  function drawNtf() {
+    npn.textContent = '';
+    var h = mk('h3'); h.appendChild(mk('span', '', '🔔 Notifikasi'));
+    if (NT.unread) { var ra = mk('button', 'ghost', 'Tandai semua dibaca'); ra.type = 'button'; ra.onclick = function () { ntfLoad({ all: true }); }; h.appendChild(ra); }
+    npn.appendChild(h);
+    var oa = role() === 'owner' || role() === 'admin';
+    if (oa && info.alerts && DC.openDispatch) {
+      var da = mk('button', 'nt un'); da.type = 'button'; da.appendChild(mk('b', '', '🛵 ' + info.alerts + ' peringatan Dispatch')); da.appendChild(mk('span', '', 'Pesanan telat atau tugas belum diambil. Ketuk untuk membuka Dispatch Kurir.'));
+      da.onclick = function () { closeNtf(); DC.openDispatch(); }; npn.appendChild(da);
+    }
+    if (!NT.items.length) npn.appendChild(mk('div', 'em', 'Belum ada notifikasi.'));
+    NT.items.forEach(function (n) {
+      var b = mk('button', 'nt' + (n.read ? '' : ' un')); b.type = 'button';
+      b.appendChild(mk('b', '', n.title)); if (n.body) b.appendChild(mk('span', '', n.body)); b.appendChild(mk('small', '', ntfWhen(n.at)));
+      b.onclick = function () {
+        closeNtf(); if (!n.read) ntfLoad({ nid: n.nid });
+        if (n.tab && DC.absenGo) DC.absenGo(n.tab);
+      };
+      npn.appendChild(b);
+    });
+  }
+  bell.onclick = function () { if (npn.classList.contains('on')) { closeNtf(); return; } close(); drawNtf(); npn.classList.add('on'); nov.classList.add('on'); ntfLoad(null, true); };
+  nov.onclick = closeNtf;
+  window.addEventListener('dcrev', function () { if (state.user) ntfLoad(null, true); });
+  setInterval(function () { if (state.user && !document.hidden) ntfLoad(null, true); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && state.user) ntfLoad(null, true); });
+  function close() { nav.classList.remove('on'); ov.classList.remove('on'); }
+  function items() {
+    var r = role(), a = [];
+    var oa = r === 'owner' || r === 'admin';
+    var ab = DC.openAbsen && (r === 'admin' || r === 'kurir') && info.att;
+    if (r === 'kurir') { a.push(['🛵', 'Tugas saya', function () { DC.openKurir(); }]); if (ab) a.push(['🕘', 'Absen', function () { DC.openAbsen(); }, info.attBadge || (info.attTodo ? '!' : 0)]); }
+    else {
+      if (DC.canSee && DC.canSee()) a.push(['🧺', 'Pesanan', function () { DC.openOrders(); }]);
+      if (DC.openCust) a.push(['👥', 'Pelanggan', function () { DC.openCust(); }]);
+      if (DC.openDispatch && oa) a.push(['🛵', 'Dispatch Kurir', function () { DC.openDispatch(); }, info.alerts]);
+      if (ab) a.push(['🕘', 'Absen', function () { DC.openAbsen(); }, info.attBadge || (info.attTodo ? '!' : 0)]);
+      if (DC.openAbsen && r === 'owner') a.push(['🕘', 'Absensi Karyawan', function () { DC.openAbsen(); }, info.attBadge]);
+      if (DC.openGaji && r === 'owner') a.push(['💰', 'Gaji', function () { DC.openGaji(); }]);
+      if (DC.openCamp && oa) a.push(['📣', 'Kampanye iklan', function () { DC.openCamp(); }]);
+      if (oa) a.push(['🛡️', r === 'owner' ? 'Kelola Pengguna' : 'Kelola Kurir', function () { $('btnUsers').click(); }]);
+      if (r === 'owner') {
+        a.push(['⚙️', 'Pengaturan', function () { $('setMsg').textContent = ''; show('v-set'); }]);
+        if (DC.openDev) a.push(['🧰', 'Developer Options', function () { DC.openDev(); }]);
+        a.push(['📜', 'Log Aktivitas', async function () { await DC.openOrders(); var b = $('btnOdLog'); if (b) b.click(); }]);
+      }
+    }
+    a.push(null);
+    if (r !== 'kurir') a.push(['🏠', 'Menu Utama', function () { goHome(); }]);
+    a.push(['❓', 'Bantuan', function () { DC.openHelp(); }]);
+    a.push(['🔑', 'Ganti password', function () { goChange(false); }]);
+    a.push(['🚪', 'Keluar', function () { $('btnLogout').click(); }, 0, 'out']);
+    return a;
+  }
+  async function open() {
+    if (!state.user) return;
+    nav.textContent = '';
+    nav.appendChild(mk('h3', '', state.user.full_name || state.user.username || ''));
+    nav.appendChild(mk('div', 'who', ({ owner: 'Owner', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' })[role()] || role()));
+    function draw() {
+      [].slice.call(nav.querySelectorAll('.it,.sep,.ver')).forEach(function (e) { e.remove(); });
+      items().forEach(function (it) {
+        if (!it) { nav.appendChild(mk('div', 'sep')); return; }
+        var b = mk('button', 'it' + (it[4] ? ' ' + it[4] : '')); b.type = 'button';
+        b.appendChild(mk('span', 'ic', it[0])); b.appendChild(mk('span', '', it[1])); if (it[3]) b.appendChild(mk('span', 'bd', String(it[3])));
+        b.onclick = function () { close(); it[2](); }; nav.appendChild(b);
+      });
+      nav.appendChild(mk('div', 'ver', 'V2 · build ' + (window.DC_BUILD_ID || '?') + (info.srv ? ' · server ' + info.srv : '')));
+    }
+    draw(); ov.classList.add('on'); nav.classList.add('on');
+    if (!info.srv) call('app.version', {}, { quiet: true }).then(function (r) { if (r && r.ok && r.data) { info.srv = r.data.build; if (nav.classList.contains('on')) draw(); } });
+    if (DC.attRefresh) {
+      DC.attRefresh().then(function (i) { info.att = i.enabled; info.attTodo = i.todo; info.attBadge = i.badge || 0; if (nav.classList.contains('on')) draw(); paintHam(); });
+    }
+    if (role() === 'owner' || role() === 'admin') {
+      var r = await call('dispatch.status', {}, { quiet: true });
+      if (r.ok) { info.enabled = r.data.enabled; info.alerts = r.data.alerts; if (nav.classList.contains('on')) draw(); paintHam(); }
+    }
+  }
+  ham.onclick = function () { closeNtf(); nav.classList.contains('on') ? close() : open(); };
+  ov.onclick = close;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  window.addEventListener('resize', place);
+  var _show = window.show;
+  window.show = show = function (id) { _show(id); close(); paintHam(); };
+  paintHam();
+
+  // ---------- Bantuan: panduan PDF per peran (isi diambil dari server sesuai peran) ----------
+  var hv = document.createElement('div'); hv.id = 'v-help'; hv.className = 'card hidden';
+  hv.innerHTML = '<h2>Bantuan</h2><div id="hpIntro" class="muted" style="margin-bottom:10px"></div><div id="hpList"></div>'
+    + '<div id="hpTips"></div><div id="hpMsg" class="msg"></div><button id="btnHpBack" class="ghost" type="button" style="margin-top:12px">Kembali</button>';
+  document.querySelector('.wrap').appendChild(hv);
+  VIEWS.push('v-help'); TITLES['v-help'] = 'Bantuan'; BACK_BTN['v-help'] = 'btnHpBack';
+  var hcss = document.createElement('style');
+  hcss.textContent = '.hpdoc{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line,#e0eae8);border-radius:16px;background:#fff;margin:10px 0}'
+    + '.hpdoc .hpi{font-size:30px;flex:none}.hpdoc .hpt{flex:1;min-width:0}.hpdoc .hpt b{display:block;color:#0f4c4a}.hpdoc .hpt small{color:#68807a}'
+    + '.hpdoc .hpb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.hpdoc .hpb button{width:auto;margin:0;padding:9px 14px}'
+    + '.hptip{background:#f4fbfa;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.55;color:#0f4c4a}.hptip li{margin:3px 0}'
+    + '@media(max-width:480px){.hpdoc{flex-wrap:wrap}.hpdoc .hpb{width:100%;justify-content:stretch}.hpdoc .hpb button{flex:1}}';
+  document.head.appendChild(hcss);
+  var HP_ICON = { owner: '👑', admin: '🧾', kurir: '🛵' };
+  var HP_TIPS = {
+    owner: ['Panduan Owner berisi semua fitur, alur kerja, dan aturan (gaji kurir, zona, izin). Hanya akun Owner yang bisa membukanya.', 'Panduan Admin dan Kurir juga bisa Anda buka di sini untuk melatih karyawan.'],
+    admin: ['Lupa langkah? Buka panduan di atas.', 'Perubahan pesanan yang sudah ditimbang/lunas perlu izin Owner: tekan tombolnya, isi alasan, lalu tunggu persetujuan.', 'Nomor pelanggan bisa disalin dengan sekali ketuk.'],
+    kurir: ['Buka halaman Tugas saya secara berkala; tugas baru tampil otomatis.', 'Ubah status Siap/Offline di halaman Tugas saya.', 'Setiap langkah (ambil, jemput, serahkan) ditekan saat benar-benar terjadi.']
+  };
+  function hpFmt(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function hpBlob(b64) { var bin = atob(b64), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'application/pdf' }); }
+  var hpCache = {};
+  async function hpGet(id) {
+    if (hpCache[id]) return hpCache[id];
+    var r = await call('help.get', { doc_id: id });
+    if (!r.ok) { handleErr(r, 'hpMsg'); return null; }
+    hpCache[id] = { url: URL.createObjectURL(hpBlob(r.data.pdf_b64)), title: r.data.title };
+    return hpCache[id];
+  }
+  DC.openHelp = async function () {
+    $('hpMsg').textContent = ''; var L = $('hpList'); L.textContent = 'Memuat…';
+    $('hpIntro').textContent = role() === 'owner' ? 'Panduan lengkap aplikasi. Ketuk Buka untuk membaca, atau Unduh untuk menyimpan PDF.' : 'Panduan singkat sesuai tugas Anda. Ketuk Buka untuk membaca.';
+    var T = $('hpTips'); T.textContent = ''; var tips = HP_TIPS[role() === 'cs' ? 'admin' : role()] || [];
+    if (tips.length) { var bx = mk('div', 'hptip'); bx.appendChild(mk('b', '', 'Tips singkat')); var ul = document.createElement('ul'); ul.style.margin = '6px 0 0'; ul.style.paddingLeft = '18px'; tips.forEach(function (t) { ul.appendChild(mk('li', '', t)); }); bx.appendChild(ul); T.appendChild(bx); }
+    show('v-help');
+    var r = await call('help.get', {});
+    L.textContent = '';
+    if (!r.ok) { handleErr(r, 'hpMsg'); return; }
+    if (!r.data.docs.length) { L.appendChild(mk('div', 'muted', 'Panduan belum tersedia. Hubungi Owner.')); return; }
+    r.data.docs.forEach(function (d) {
+      var c = mk('div', 'hpdoc'); c.appendChild(mk('div', 'hpi', HP_ICON[d.doc_id] || '📘'));
+      var t = mk('div', 'hpt'); t.appendChild(mk('b', '', d.title)); t.appendChild(mk('small', '', 'PDF · ' + hpFmt(d.bytes) + (d.updated_at ? ' · diperbarui ' + new Date(d.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : ''))); c.appendChild(t);
+      var bb = mk('div', 'hpb');
+      var ob = mk('button', '', '📖 Buka'); ob.type = 'button';
+      ob.onclick = async function () {
+        var w = null; try { w = window.open('', '_blank'); } catch (e) {}
+        busy(ob, true, 'Memuat…'); var h = await hpGet(d.doc_id); busy(ob, false);
+        if (!h) { if (w) w.close(); return; }
+        if (w) w.location.href = h.url; else location.href = h.url;
+      };
+      var db = mk('button', 'ghost', '⬇️ Unduh'); db.type = 'button';
+      db.onclick = async function () {
+        busy(db, true, 'Memuat…'); var h = await hpGet(d.doc_id); busy(db, false); if (!h) return;
+        var a = document.createElement('a'); a.href = h.url; a.download = h.title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-') + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      };
+      bb.appendChild(ob); bb.appendChild(db); c.appendChild(bb); L.appendChild(c);
+    });
+  };
+  $('btnHpBack').onclick = function () { if (role() === 'kurir' && DC.openKurir) DC.openKurir(); else goHome(); };
+});
+</script>
