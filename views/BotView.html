@@ -46,13 +46,13 @@ dcModule('BotView', function () {
   var STL = { diterima: 'Diterima', dibalas: 'Dibalas', serah_manusia: 'Serah ke manusia', gagal: 'Gagal', dilewati: 'Dilewati (bot mati)' };
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var FIELDS = [
-    ['bot_name', 'Nama bot', 'line', 'Nama yang dipakai bot saat memperkenalkan diri.'],
-    ['bot_greeting', 'Sapaan pembuka', 'area', 'Kalimat pertama ke pelanggan. Bot harus jujur bahwa ia asisten otomatis.'],
-    ['bot_tone', 'Gaya bicara', 'area', 'Contoh: ramah, singkat, bahasa Indonesia santai.'],
+    ['bot_name', 'Nama yang dipakai', 'line', 'Nama bisnis/admin yang tampil di percakapan.'],
+    ['bot_greeting', 'Sapaan pembuka', 'area', 'Contoh sapaan pembuka. Dibalas mengikuti bahasa pelanggan (Indonesia atau Inggris).'],
+    ['bot_tone', 'Gaya bicara', 'area', 'Contoh: hangat, santai, singkat, emoji senyum secukupnya.'],
     ['bot_hours', 'Jam buka', 'area', ''],
     ['bot_prices', 'Daftar harga', 'area', 'Bot hanya boleh menyebut harga yang tertulis di sini. Tidak boleh mengarang.'],
     ['bot_faq', 'Pertanyaan umum (FAQ)', 'area', 'Satu per baris: pertanyaan lalu jawabannya.'],
-    ['bot_handover', 'Teks saat serah ke manusia', 'area', 'Dikirim bila bot tidak yakin atau pelanggan minta bicara dengan orang.']
+    ['bot_handover', 'Teks saat serah ke manusia', 'area', 'Cadangan bila tidak yakin atau pelanggan minta bicara dengan tim (biasanya balasan serah dibuat dalam bahasa pelanggan).']
   ];
   function isOwner() { return !!(state.user && state.user.role === 'owner'); }
   function close() { ov.classList.remove('on'); }
@@ -102,7 +102,7 @@ dcModule('BotView', function () {
     }
     c1.appendChild(mk('div', 'msg ' + (S.msg ? (S.msgOk ? 'ok' : 'er') : ''), S.msg || '')); root.appendChild(c1);
     var c2 = card('Aturan bot (tetap, tidak bisa diubah dari sini)');
-    ['Hanya membahas urusan laundry: harga, jam buka, jemput, status nota. Bukan asisten umum.', 'Tidak boleh mengarang harga atau status; kalau tidak yakin, serah ke manusia.', 'Mengaku sebagai asisten otomatis bila ditanya.'].forEach(function (t) { c2.appendChild(mk('div', 'mut', '• ' + t)); });
+    ['Hanya membahas urusan laundry: harga, jam buka, jemput, status nota. Bukan asisten umum.', 'Tidak boleh mengarang harga atau status; kalau tidak yakin, serah ke manusia.', 'Membalas dengan bahasa yang dipakai pelanggan, gaya manusiawi. Tidak menyebut dirinya mesin kecuali ditanya langsung; bila ditanya, menjawab jujur.'].forEach(function (t) { c2.appendChild(mk('div', 'mut', '• ' + t)); });
     root.appendChild(c2);
     var c3 = card('Log pesan terakhir', 'Kosong sampai bot disambungkan.');
     if (!S.log.length) c3.appendChild(mk('div', 'mut', 'Belum ada pesan.'));
