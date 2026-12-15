@@ -1,0 +1,129 @@
+<style id="dcBrCss">
+#dcBrOv{position:fixed;inset:0;background:#f4fbfa;z-index:96;display:none;overflow:auto;-webkit-overflow-scrolling:touch}
+#dcBrOv.on{display:block}
+#dcBr{max-width:980px;margin:0 auto;padding:14px 14px 90px}
+#dcBr .hd{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#f4fbfa;padding:8px 0;z-index:3}
+#dcBr .hd h2{margin:0;font-size:18px;flex:1;min-width:0}
+#dcBr button{width:auto;margin:0;box-shadow:none}
+#dcBr .hd button{border:0;border-radius:12px;padding:10px 14px;font-weight:700;background:#fff;box-shadow:0 1px 4px rgba(22,60,53,.15)}
+#dcBr .note{background:#EEF3FF;border:1.5px solid #cfdcff;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.5;margin:6px 0 10px;color:#2d3f73}
+#dcBr .card{background:#fff;border:1.5px solid #e1f3f0;border-radius:16px;padding:14px;margin-top:10px}
+#dcBr .card h3{margin:0 0 4px;font-size:16px;color:#0f4c4a}
+#dcBr .sub{font-size:12.5px;color:#75968f;line-height:1.5;margin:2px 0 8px}
+#dcBr label{display:block;font-weight:700;font-size:13px;margin-top:10px;color:#0f4c4a}
+#dcBr input,#dcBr select,#dcBr textarea{padding:10px;border:1.5px solid #d8ece8;border-radius:10px;font-size:15px;min-width:0;box-sizing:border-box;width:100%;font-family:inherit;background:#fff}
+#dcBr textarea{min-height:64px;resize:vertical}
+#dcBr .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#dcBr .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#dcBr .chips button,#dcBr .sv{border:0;border-radius:10px;padding:10px 14px;font-weight:700;background:#e0efec;color:#56756e}
+#dcBr .chips button.on{background:#0f4c4a;color:#fff}
+#dcBr .sv,#dcBr .chips button.sv{background:#4fd8bd;color:#fff}
+#dcBr .msg{font-size:13px;min-height:18px;margin-top:6px}
+#dcBr .msg.er{color:#a52a24}#dcBr .msg.ok{color:#17683f}
+#dcBr .row{padding:10px 0;border-bottom:1px dashed #e8f6f4;display:flex;gap:10px;align-items:flex-start}
+#dcBr .row:last-child{border-bottom:0}
+#dcBr .row .tx{flex:1;min-width:0;font-size:14px;line-height:1.45}
+#dcBr .row .tx b{color:#0f4c4a}
+#dcBr .row .tx small{display:block;color:#75968f;font-size:12px}
+#dcBr .pill{display:inline-block;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px;margin-left:6px}
+#dcBr .pill.tanya{background:#fff4d6;color:#8a6200}
+#dcBr .pill.jadi_pesanan{background:#dcf5e6;color:#17683f}
+#dcBr .pill.tidak_jadi{background:#f4dcdc;color:#a52a24}
+#dcBr .row button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;background:#e0efec;color:#56756e;font-size:13px}
+#dcBr .tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+#dcBr .tbl th,#dcBr .tbl td{padding:7px 6px;text-align:right;border-bottom:1px dashed #e8f6f4;white-space:nowrap}
+#dcBr .tbl th:first-child,#dcBr .tbl td:first-child{text-align:left;white-space:normal}
+#dcBr .tbl th{color:#56756e;font-size:12px}
+#dcBr .tbl td b{color:#0f4c4a}
+#dcBr .tw{overflow-x:auto}
+#dcBr .mut{font-size:12.5px;color:#75968f;margin-top:6px;line-height:1.5}
+@media (min-width:760px){#dcBr{padding:20px 24px 90px}#dcBr .card{padding:18px}}
+</style>
+#dcBr .cur{background:#e2f2ef;border:1.5px solid #b9e0d8;border-radius:14px;padding:10px 12px;font-size:14px;margin:6px 0 10px}
+#dcBr .pill.off{background:#eee;color:#777}#dcBr .pill.on{background:#dcf5e6;color:#17683f}#dcBr .pill.cur2{background:#0f4c4a;color:#fff}
+#dcBr .row select{width:auto;max-width:48%;padding:6px;font-size:13px}
+<script>
+dcModule('BranchView', function () {
+  var ov = mk('div'); ov.id = 'dcBrOv'; var root = mk('div'); root.id = 'dcBr'; ov.appendChild(root); document.body.appendChild(ov);
+  var S = { br: [], mine: '', users: [], form: null, msg: '', msgOk: true };
+  var ROLE = { owner: 'Owner', admin: 'Admin', cs: 'Kasir', kurir: 'Kurir' };
+  function close() { ov.classList.remove('on'); }
+  function fail(r, def) {
+    if (r.error && r.error.code === 'AUTH') { close(); goLogin(r.error.message); return true; }
+    S.msg = (r.error && r.error.message) || def; S.msgOk = false; return false;
+  }
+  function bname(id) { for (var i = 0; i < S.br.length; i++) if (S.br[i].branch_id === id) return S.br[i].name; return id || '-'; }
+  async function load() {
+    var a = await call('branch.list', {}, { quiet: true });
+    if (!a.ok) { if (fail(a, 'Gagal memuat cabang.')) return; paint(); return; }
+    S.br = a.data.branches || []; S.mine = a.data.mine || '';
+    var u = await call('users.list', {}, { quiet: true }); S.users = u.ok ? (u.data.users || u.data || []) : [];
+    paint();
+  }
+  async function act(action, payload, okMsg) {
+    var r = await call(action, payload, { quiet: true });
+    if (!r.ok) { if (fail(r, 'Gagal menyimpan.')) return false; paint(); return false; }
+    S.msg = okMsg; S.msgOk = true; S.form = null; await load(); return true;
+  }
+  function blank() { return { branch_id: '', name: '', brand_id: '', address: '', map_link: '', lat: '', lng: '', phone: '', order_prefix: '', notes: '', is_active: true }; }
+  function card(h, sub) { var c = mk('div', 'card'); c.appendChild(mk('h3', '', h)); if (sub) c.appendChild(mk('div', 'sub', sub)); return c; }
+  function field(c, label, key, ph, mode) {
+    c.appendChild(mk('label', '', label)); var i = document.createElement('input'); i.value = S.form[key] == null ? '' : S.form[key]; i.placeholder = ph || ''; if (mode) i.inputMode = mode;
+    i.oninput = function () { S.form[key] = i.value; }; c.appendChild(i);
+  }
+  function formCard() {
+    var f = S.form, c = card(f.branch_id ? 'Ubah cabang ' + f.branch_id : 'Tambah cabang', 'Nama wajib. Awalan nota 1-6 huruf/angka (kosong = pakai awalan bawaan).');
+    field(c, 'Nama cabang', 'name', 'Contoh: [Brand Anda] Outlet Utara'); field(c, 'Alamat', 'address', '');
+    field(c, 'Link Google Maps (opsional)', 'map_link', 'https://maps...');
+    var g = mk('div', 'g2'), a = mk('div'), b = mk('div'); g.appendChild(a); g.appendChild(b); c.appendChild(g);
+    var save = S, fa = S.form;
+    a.appendChild(mk('label', '', 'Lat')); var la = document.createElement('input'); la.value = fa.lat == null ? '' : fa.lat; la.inputMode = 'decimal'; la.placeholder = '-7.5170'; la.oninput = function () { fa.lat = la.value; }; a.appendChild(la);
+    b.appendChild(mk('label', '', 'Lng')); var lo = document.createElement('input'); lo.value = fa.lng == null ? '' : fa.lng; lo.inputMode = 'decimal'; lo.placeholder = '110.5934'; lo.oninput = function () { fa.lng = lo.value; }; b.appendChild(lo);
+    field(c, 'Telepon / WhatsApp cabang', 'phone', '08...', 'tel'); field(c, 'Awalan nota', 'order_prefix', 'Contoh: BYL');
+    field(c, 'Catatan', 'notes', '');
+    var ch = mk('div', 'chips'), s = mk('button', 'sv', 'Simpan'), x = mk('button', '', 'Batal'); s.type = x.type = 'button';
+    s.onclick = function () { var p = Object.assign({}, S.form); delete p.is_active; act('branch.save', p, 'Cabang tersimpan.'); };
+    x.onclick = function () { S.form = null; S.msg = ''; paint(); };
+    ch.appendChild(s); ch.appendChild(x); c.appendChild(ch); return c;
+  }
+  function listCard() {
+    var c = card('Daftar cabang', 'Cabang utama dan cabang yang masih punya user aktif tidak bisa dinonaktifkan.');
+    S.br.forEach(function (b) {
+      var r = mk('div', 'row'), t = mk('div', 'tx'), nm = mk('b', '', b.name), pill = mk('span', 'pill ' + (b.is_active ? 'on' : 'off'), b.is_active ? 'Aktif' : 'Nonaktif');
+      t.appendChild(nm); t.appendChild(pill); if (b.branch_id === S.mine) t.appendChild(mk('span', 'pill cur2', 'Cabang aktif saya'));
+      t.appendChild(mk('small', '', b.branch_id + (b.order_prefix ? ' · awalan nota ' + b.order_prefix : ' · awalan nota bawaan') + (b.address ? ' · ' + b.address : '')));
+      r.appendChild(t);
+      var e = mk('button', '', 'Ubah'); e.type = 'button'; e.onclick = function () { S.form = Object.assign(blank(), b); S.msg = ''; paint(); ov.scrollTop = 0; }; r.appendChild(e);
+      if (b.is_active && b.branch_id !== S.mine) { var u = mk('button', '', 'Pakai'); u.type = 'button'; u.onclick = function () { act('branch.switch', { branch_id: b.branch_id }, 'Cabang aktif: ' + b.name + '. Data baru masuk ke cabang ini.'); }; r.appendChild(u); }
+      var tg = mk('button', '', b.is_active ? 'Nonaktifkan' : 'Aktifkan'); tg.type = 'button'; tg.onclick = function () { act('branch.save', { branch_id: b.branch_id, is_active: b.is_active ? 'false' : 'true' }, 'Status cabang diubah.'); }; r.appendChild(tg);
+      c.appendChild(r);
+    });
+    return c;
+  }
+  function usersCard() {
+    var c = card('Pengguna per cabang', 'Pindahkan user ke cabang lain. Kurir yang masih punya tugas aktif tidak bisa dipindah.');
+    S.users.forEach(function (u) {
+      if (u.role === 'owner') return;
+      var r = mk('div', 'row'), t = mk('div', 'tx'); t.appendChild(mk('b', '', u.full_name || u.username)); t.appendChild(mk('small', '', (ROLE[u.role] || u.role) + ' · ' + u.username + (u.is_active ? '' : ' · nonaktif')));
+      r.appendChild(t);
+      var s = document.createElement('select');
+      S.br.filter(function (b) { return b.is_active || b.branch_id === u.branch_id; }).forEach(function (b) { var o = document.createElement('option'); o.value = b.branch_id; o.textContent = b.name; if (b.branch_id === u.branch_id) o.selected = true; s.appendChild(o); });
+      s.onchange = function () { act('users.setBranch', { user_id: u.user_id, branch_id: s.value }, 'Cabang user diubah.'); };
+      r.appendChild(s); c.appendChild(r);
+    });
+    if (!c.querySelector('.row')) c.appendChild(mk('div', 'mut', 'Belum ada user selain owner.'));
+    return c;
+  }
+  function paint() {
+    var keep = ov.scrollTop; root.innerHTML = '';
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🏢 Kelola cabang'));
+    var x = mk('button', '', 'Tutup'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
+    root.appendChild(mk('div', 'cur', 'Cabang aktif kamu: ' + bname(S.mine) + '. Data baru (pesanan, user) yang kamu buat masuk ke cabang ini; sebagai owner kamu tetap bisa melihat semua cabang.'));
+    if (S.msg) root.appendChild(mk('div', 'msg ' + (S.msgOk ? 'ok' : 'er'), S.msg));
+    if (S.form) root.appendChild(formCard());
+    else { var ch = mk('div', 'chips'), ad = mk('button', 'sv', '+ Tambah cabang'); ad.type = 'button'; ad.onclick = function () { S.form = blank(); S.msg = ''; paint(); }; ch.appendChild(ad); root.appendChild(ch); }
+    root.appendChild(listCard()); root.appendChild(usersCard()); ov.scrollTop = keep;
+  }
+  DC.openBranch = function () { root.innerHTML = '<p>Memuat…</p>'; ov.classList.add('on'); S.form = null; S.msg = ''; load(); };
+});
+</script>
