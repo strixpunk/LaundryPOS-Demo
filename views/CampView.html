@@ -161,7 +161,7 @@ dcModule('CampView', function () {
       var bc = mk('div', 'card'); bc.appendChild(mk('h3', '', 'Per cabang')); bc.appendChild(mk('div', 'sub', 'Nota dan omzet tiap kampanye di tiap cabang pada periode ini.'));
       var t = mk('table', 'tb'), th = mk('thead'), hr = mk('tr'); ['Cabang', 'Kampanye', 'Nota', 'Omzet'].forEach(function (h) { hr.appendChild(mk('th', '', h)); }); th.appendChild(hr); t.appendChild(th);
       var tb = mk('tbody'); S.data.by_branch.forEach(function (x) { var tr = mk('tr'); [bn[x.branch_id] || x.branch_id, cn[x.group] || x.group, String(x.orders), rp(x.revenue)].forEach(function (v) { tr.appendChild(mk('td', '', v)); }); tb.appendChild(tr); });
-      t.appendChild(tb); var sw = mk('div'); sw.style.overflowX = 'auto'; sw.appendChild(t); bc.appendChild(sw); root.appendChild(bc);
+      t.appendChild(tb); if (window.rspTable) rspTable(t); var sw = mk('div'); sw.style.overflowX = 'auto'; sw.appendChild(t); bc.appendChild(sw); root.appendChild(bc);
     }
     if (isOwner()) editor(root);
     ov.scrollTop = keep;

@@ -501,7 +501,7 @@ dcModule('DispatchView', function () {
     D.on = s.data.enabled; D.bname = s.data.branch_name || ''; paintSwitch($('dOwnerSw'), true);
     var brh = $('dBr'); brh.textContent = ''; if (D.bname) { brh.appendChild(document.createTextNode('📍 ' + D.bname)); brh.appendChild(mk('small', '', 'Cabang yang sedang dipilih')); } brh.classList.toggle('hidden', !D.bname);
     $('dOff').classList.toggle('hidden', D.on); $('dBody').classList.toggle('hidden', !D.on && !isOwner());   // owner tetap bisa mengatur zona, rumus & gaji saat OFF
-    $('dOff').textContent = 'Dispatch ' + (D.bname ? 'cabang ' + D.bname + ' ' : '') + 'sedang OFF. Pesanan antar-jemput ditangani manual seperti biasa dan kurir tidak melihat daftar tugas.' + (isOwner() ? ' Kurir, gaji, zona, dan pengaturan tetap bisa diatur lewat tab di bawah.' : ' Hanya Owner yang bisa menyalakan atau mematikan sistem ini.');
+    $('dOff').textContent = 'Dispatch sedang OFF. Pesanan antar-jemput ditangani manual seperti biasa dan kurir tidak melihat daftar tugas.' + (isOwner() ? ' Kurir, gaji, zona, dan pengaturan tetap bisa diatur lewat tab di bawah.' : ' Hanya Owner yang bisa menyalakan atau mematikan sistem ini.');
     if (!D.on && !isOwner()) return;
     var r = await call('dispatch.board', {}, { quiet: quiet });
     if (!r.ok) { handleErr(r, 'dMsg'); return; }
@@ -531,7 +531,7 @@ dcModule('DispatchView', function () {
   function paintSwitch(host, withBtn) {
     host.textContent = '';
     if (!isOwner()) return;
-    var row = mk('div', 'dsp-sw'), tx = mk('div', 'tx'); tx.appendChild(mk('b', '', D.bname ? 'Cabang ' + D.bname : 'Dispatch Kurir'));
+    var row = mk('div', 'dsp-sw'), tx = mk('div', 'tx'); tx.appendChild(mk('b', '', 'Saklar dispatch kurir'));
     tx.appendChild(mk('small', '', (D.on ? 'AKTIF — tugas dibuat otomatis dan kurir bisa rebutan ambil' : 'OFF — kurir ditangani manual (cocok bila kurir masih sedikit)') + '. Saklar ini hanya untuk cabang ini; cabang lain diatur sendiri.'));
     var sw = mk('button', 'sw' + (D.on ? ' on' : '')); sw.setAttribute('aria-label', 'Sistem Dispatch Kurir');
     sw.onclick = async function () {
@@ -751,7 +751,7 @@ dcModule('DispatchView', function () {
     var cfg = d.cfg || {}, own = isOwner();
     // --- saklar & catatan ---
     var c0 = mk('div', 'dsp-card');
-    var hd = mk('div', 'hd'); hd.appendChild(mk('b', '', 'Dispatch cerdas · ' + (D.bname || d.branch_id))); hd.appendChild(mk('span', 'dsp-tag ' + (cfg.on ? 'del' : 'warn'), cfg.on ? 'AKTIF' : 'OFF')); c0.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('b', '', 'Dispatch cerdas')); hd.appendChild(mk('span', 'dsp-tag ' + (cfg.on ? 'del' : 'warn'), cfg.on ? 'AKTIF' : 'OFF')); c0.appendChild(hd);
     c0.appendChild(mk('div', 'ln mut', cfg.on ? 'Tawaran tugas bergiliran ke kurir yang paling longgar, naik tahap otomatis, dan hari tanpa tugas dicatat.' : 'Sedang OFF: tugas langsung terbuka untuk semua kurir seperti dispatch biasa.'));
     if (!cfg.cron) c0.appendChild(mk('div', 'dsp-warnbox', 'Penjadwal otomatis server belum aktif. Tahap tugas maju saat layar Dispatch atau aplikasi kurir dibuka (maksimal tertunda sampai ada yang membuka).'));
     if (!cfg.att_on) c0.appendChild(mk('div', 'dsp-warnbox', 'Absensi belum dinyalakan, jadi “kurir hadir” dihitung dari status Siap saja dan peringatan/potongan minimal tugas harian tidak berjalan.'));
@@ -775,7 +775,7 @@ dcModule('DispatchView', function () {
         [k.name, k.present ? 'Hadir' : (k.available ? 'Siap (belum hadir)' : 'Offline'), String(k.score).replace('.', ','), String(k.tasks_today), String(k.done_today), String(k.declined_30), String(k.ignored_30), String(k.auto_30), String(k.below_min_month) + ' hari', k.ded_month ? '−' + rp(k.ded_month) : rp(0)].forEach(function (v, i) { tr.appendChild(mk('td', i ? '' : 'nm', v)); });
         tb.appendChild(tr);
       });
-      t.appendChild(tb); var sc = mk('div', 'dsp-scroll'); sc.appendChild(t); c1.appendChild(sc);
+      t.appendChild(tb); if (window.rspTable) rspTable(t); var sc = mk('div', 'dsp-scroll'); sc.appendChild(t); c1.appendChild(sc);
       c1.appendChild(mk('div', 'dsp-help', 'Beban = tugas × bobot + nilai pesanan × bobot; makin kecil makin duluan ditawari. “Abai” = tugas yang dibuka ke semua kurir tapi kurir ini tidak mengambil. “Otomatis” = tugas yang ditugaskan sistem ke kurir ini.'));
     }
     host.appendChild(c1);
@@ -788,7 +788,7 @@ dcModule('DispatchView', function () {
     else {
       var t2 = mk('table', 'dsp-tbl dsp-sm'), h2 = mk('thead'), r2 = mk('tr'); ['Tanggal', 'Kurir', 'Selesai', 'Hasil'].forEach(function (h, i) { r2.appendChild(mk('th', i === 3 ? '' : 'nm', h)); }); h2.appendChild(r2); t2.appendChild(h2);
       var b2 = mk('tbody'); sn2.slice(0, 40).forEach(function (x) { var tr = mk('tr'); [x.date, x.name, String(x.done), x.penalized ? 'Di bawah minimum' + (x.amount ? ' · −' + rp(x.amount) : '') : 'Aman'].forEach(function (v, i) { tr.appendChild(mk('td', i === 3 ? '' : 'nm', v)); }); b2.appendChild(tr); });
-      t2.appendChild(b2); var sc2 = mk('div', 'dsp-scroll'); sc2.appendChild(t2); c2.appendChild(sc2);
+      t2.appendChild(b2); if (window.rspTable) rspTable(t2); var sc2 = mk('div', 'dsp-scroll'); sc2.appendChild(t2); c2.appendChild(sc2);
     }
     host.appendChild(c2);
     // --- setelan (owner) ---
@@ -977,7 +977,7 @@ dcModule('DispatchView', function () {
     var tb = mk('tbody');
     R.rows.forEach(function (x) { var tr = mk('tr'); [x.name, rp(x.base_salary), String(x.tasks) + (x.express_tasks ? ' (' + x.express_tasks + ' exp)' : ''), rp(x.distance_bonus), rp(x.other_pay), rp(x.ot_pay || 0), (Number(x.ded_total || 0) + Number(x.ded_nodeliv || 0)) ? '−' + rp(Number(x.ded_total || 0) + Number(x.ded_nodeliv || 0)) : rp(0), rp(x.total)].forEach(function (v, i) { tr.appendChild(mk('td', i === 7 ? 'dsp-bon' : '', v)); }); tb.appendChild(tr); });
     t.appendChild(tb);
-    var tf = mk('tfoot'), fr = mk('tr'); fr.appendChild(mk('td', '', 'Total')); for (var i = 0; i < 6; i++) fr.appendChild(mk('td', '', '')); fr.appendChild(mk('td', '', rp(R.total))); tf.appendChild(fr); t.appendChild(tf);
+    var tf = mk('tfoot'), fr = mk('tr'); fr.appendChild(mk('td', '', 'Total')); for (var i = 0; i < 6; i++) fr.appendChild(mk('td', '', '')); fr.appendChild(mk('td', '', rp(R.total))); tf.appendChild(fr); t.appendChild(tf); if (window.rspTable) rspTable(t);
     var sc = mk('div', 'dsp-scroll'); sc.appendChild(t); c.appendChild(sc);
     R.rows.forEach(function (x) { var ks = Object.keys(x.by_brand || {}); if (ks.length > 1) c.appendChild(mk('div', 'ln mut', x.name + ' per brand: ' + ks.map(function (k) { return k + ' ' + x.by_brand[k].tasks + ' tugas ' + rp(x.by_brand[k].pay); }).join(' · '))); });
     R.rows.forEach(function (x) { if (Number(x.ded_nodeliv) > 0) c.appendChild(mk('div', 'ln mut', x.name + ': potongan tanpa tugas minimal ' + rp(x.ded_nodeliv) + ' (sudah termasuk di kolom Potongan).')); });

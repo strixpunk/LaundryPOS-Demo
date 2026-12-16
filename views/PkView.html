@@ -59,7 +59,7 @@ dcModule('PkView', function () {
   function tzo() { return (window.DC_TZO || 480) * 60000; }
   function stamp(iso) { try { var d = new Date(new Date(iso).getTime() + tzo()), p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()); } catch (e) { return ''; } }
   function dlong(s) { try { return new Date(s + 'T00:00:00Z').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); } catch (e) { return s; } }
-  function close() { ov.classList.remove('on'); }
+  function close() { ov.classList.remove('on'); if (DC.scopePaint) DC.scopePaint(); }
   function place() {
     try { var yy = 0; ['.topbar', '.brand', '#dcHam'].forEach(function (q) { var e = document.querySelector(q); if (e && e.getBoundingClientRect().height) yy = Math.max(yy, Math.round(e.getBoundingClientRect().bottom)); }); ov.style.top = (yy + 4) + 'px'; } catch (e) {}
   }
@@ -203,8 +203,9 @@ dcModule('PkView', function () {
     try { if (typeof goHome === 'function') goHome(); } catch (e) {}
     try { var bk = document.getElementById('dcBack'); if (bk) bk.classList.add('hidden'); var tp = document.querySelector('.topbar'); if (tp) tp.classList.add('empty'); } catch (e) {}
     try { window.scrollTo(0, 0); } catch (e) {}
+    ov.classList.add('on'); if (DC.scopePaint) DC.scopePaint();
     place(); setTimeout(place, 400); setTimeout(place, 1200);
-    ov.classList.add('on'); load(false);
+    load(false);
   };
   DC.closePk = close;
   // layar lain (Pesanan, Pelanggan, Pengaturan, Pengguna, Login…) dibuka lewat show(): Pusat Kontrol menyingkir supaya tidak menutupinya

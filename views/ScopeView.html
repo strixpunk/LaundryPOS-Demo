@@ -13,6 +13,17 @@
   div.brand #dcBrChip .sp{display:block}
 }
 div.brand .rolebadge{flex:none}
+/* ---- bilah atas saat masuk (tahap R): menu | chip cabang lebar | peran | lonceng ---- */
+body.dc-chip div.brand{flex-wrap:nowrap;gap:8px;padding:8px 10px;row-gap:0;background:var(--dcbrl,#fff);border-bottom-color:var(--dcbrc,var(--accent));transition:background .2s}
+body.dc-chip div.brand #dcLogo,body.dc-chip div.brand h1,body.dc-chip div.brand p{display:none!important}
+body.dc-chip div.brand > div:not([id]){order:2;flex:none;display:flex;align-items:center}
+body.dc-chip div.brand .rolebadge{margin:0}
+body.dc-chip div.brand #dcBrChip{order:1;flex:1 1 auto;max-width:none;width:auto;height:auto;min-height:46px;padding:5px 12px 5px 5px;gap:10px;border-radius:14px;font-size:15.5px;background:#fff;color:var(--dcbrc,#0f4c4a);box-shadow:inset 0 0 0 2px var(--dcbrc,#cfe7e2)}
+body.dc-chip div.brand #dcBrChip .lg{width:36px;height:36px;font:800 17px/36px sans-serif;background:var(--dcbrc,#0f4c4a)}
+body.dc-chip div.brand #dcBrChip .nm{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;text-align:left;overflow-wrap:anywhere;font-weight:800}
+body.dc-chip div.brand #dcBrChip .sp{display:block}
+body.dc-chip div.brand #dcBrChip .cr{font-size:11px}
+@media(max-width:380px){body.dc-chip div.brand #dcBrChip{font-size:14px}body.dc-chip div.brand #dcBrChip .lg{width:30px;height:30px;line-height:30px}body.dc-chip div.brand .rolebadge{font-size:10px;padding:2px 7px}}
 #dcScOv{position:fixed;inset:0;background:rgba(24,50,45,.45);z-index:310;display:none}#dcScOv.on{display:block}
 #dcSc{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(24,50,45,.3);z-index:311;transform:translateY(105%);transition:transform .2s ease;padding:16px 14px 22px}
 #dcSc.on{transform:none}
@@ -66,18 +77,30 @@ dcModule('ScopeView', function () {
     else s.textContent = id ? (bname(id) || '?').replace(/^[^A-Za-z0-9]+/, '').charAt(0).toUpperCase() || '?' : '🏬';
     return s;
   }
+  // warna aksen per cabang (otomatis, urut daftar cabang) supaya cabang aktif langsung terlihat
+  var PAL = [['#0f6e66', '#e6f4f1'], ['#2459b8', '#e8effc'], ['#b4470a', '#fdeee4'], ['#6a3fc4', '#f0eafc'], ['#a3194f', '#fbe7ef'], ['#23753a', '#e6f4ea'], ['#8a6400', '#fbf2dc'], ['#0b6a7d', '#e2f3f6']];
+  function colorOf(id) {
+    // stabil untuk semua peran: dari angka di kode cabang (CB02 -> 2), selain itu dari jumlah kode huruf
+    var m = String(id || '').match(/(\d+)\s*$/), i = m ? parseInt(m[1], 10) : 0;
+    if (!m) for (var c = 0; c < String(id).length; c++) i += String(id).charCodeAt(c);
+    return PAL[i % PAL.length];
+  }
   function paint() {
     placeChip();
-    var vis = !!state.user && S.loaded && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden');
-    chip.classList.toggle('hidden', !vis); if (!vis) return;
+    var pk = document.getElementById('dcPkOv'), onPk = !!(pk && pk.classList.contains('on'));
+    var vis = !!state.user && S.loaded && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden') && !onPk;
+    chip.classList.toggle('hidden', !vis); document.body.classList.toggle('dc-chip', vis);
+    var bar = document.querySelector('.brand');
+    if (!vis) { if (bar) { bar.style.removeProperty('--dcbrc'); bar.style.removeProperty('--dcbrl'); } return; }
     var all = isOwner() && S.scope === 'ALL', id = showing();
+    if (bar) { var col = all ? ['#3d5a55', '#f2f6f5'] : colorOf(id); bar.style.setProperty('--dcbrc', col[0]); bar.style.setProperty('--dcbrl', col[1]); }
     chip.textContent = '';
     var lg = mk('span', 'lg'); if (all) lg.textContent = '🏬'; else { var n = logoNode('lg', id); lg = n; }
     chip.appendChild(lg); chip.appendChild(mk('span', 'nm', all ? 'Semua cabang' : bname(id)));
     var pick = canPick(); chip.classList.toggle('st', !pick);
     chip.appendChild(mk('span', 'sp'));
     if (pick) chip.appendChild(mk('span', 'cr', '▼'));
-    chip.title = all ? 'Menampilkan semua cabang' : 'Cabang: ' + bname(id);
+    chip.title = all ? 'Menampilkan semua cabang' : bname(id);
   }
   async function logoOf(id) {
     if (!id || S.logos[id] !== undefined) return;
@@ -170,6 +193,8 @@ dcModule('ScopeView', function () {
 
   DC.scopeAll = function () { return isOwner() && S.scope === 'ALL'; };
   DC.bname = bname;
+  DC.scopePaint = function () { try { paint(); } catch (e) {} };
+  DC.branchColor = function (id) { return colorOf(id)[0]; };
   DC.branchList = function () { return actives().map(function (b) { return { branch_id: b.branch_id, name: b.name }; }); };
   DC.myBranch = function () { return S.mine || ''; };
   DC.curBranch = function () { return showing(); };
