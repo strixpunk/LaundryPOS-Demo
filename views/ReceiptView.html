@@ -55,10 +55,11 @@ dcModule('ReceiptView', function () {
     return lines.slice(0, 4);
   }
 
-  // ----- gaya "Pastel Pop Compact" -----
-  var PP = { head: '#93cfc5', headSub: '#f0fbfa', stripe: '#F9E3A0', ink: '#4b8a7f', label: '#6E6A80', line: '#d5eeea',
-    totBg: '#eaf8f6', paidBg: '#B9E2C8', paidInk: '#21593A', unpaidBg: '#F1A5A3', unpaidInk: '#6E1F1C', cancelBg: '#d3dcda', cancelInk: '#44424F',
-    estBg: '#E3F0F7', estInk: '#2F4A63', band: '#FAEFC4' };
+  // ----- gaya nota netral "Slate & Cobalt": header putih + logo, angka besar, tanpa pita warna -----
+  var FONT_H = 'Georgia, "Times New Roman", serif';
+  var PP = { head: '#ffffff', headSub: '#6b7280', stripe: '#2f4b8a', ink: '#1f2937', label: '#6b7280', line: '#e5e7eb',
+    accent: '#2f4b8a', totBg: '#f3f4f6', paidBg: '#1f7a4d', paidInk: '#1f7a4d', unpaidBg: '#b42318', unpaidInk: '#b42318', cancelBg: '#6b7280', cancelInk: '#6b7280',
+    estBg: '#f4efe6', estInk: '#3b3a36', band: '#ffffff' };
   function rrect(ctx, x, y, w, h, r, fill) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
     ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
@@ -91,17 +92,33 @@ dcModule('ReceiptView', function () {
       y += 34;
     }
 
-    // header
+    // header: logo (atau monogram) + nama brand rata kiri, garis aksen di atas
     var name = R.biz.business_name || '[Brand Anda]';
-    var sub = R.biz.contact_info || R.biz.address || '';
-    var HH = sub ? 132 : 104;
-    ctx.fillStyle = PP.head; ctx.fillRect(0, 0, W, HH);
-    ctx.fillStyle = PP.stripe; ctx.fillRect(0, HH, W, 7);
-    txt(name, W / 2, sub ? 66 : 66, fitFont(ctx, name, 'bold', 38, W - 2 * P, 20), '#FFFFFF', 'center');
-    if (sub) txt(sub, W / 2, 104, fitFont(ctx, sub, '', 21, W - 2 * P, 12), PP.headSub, 'center');
+    var outlet = String(R.biz.outlet_name || '').trim(), addr = String(R.biz.outlet_address || R.biz.address || '').trim();
+    var sub = (outlet && outlet.toLowerCase() !== name.toLowerCase() ? outlet : '') || R.biz.contact_info || addr;
+    var sub2 = sub && addr && sub !== addr ? addr : (R.biz.wa_number ? 'WhatsApp +' + digits(R.biz.wa_number) : '');
+    ctx.fillStyle = PP.accent; ctx.fillRect(0, 0, W, 10);
+    var LS = 84, lx = P, ly = 38, tx = P + LS + 20;
+    if (R.logo) {
+      ctx.save(); ctx.beginPath(); ctx.arc(lx + LS / 2, ly + LS / 2, LS / 2, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = '#fff'; ctx.fillRect(lx, ly, LS, LS);
+      var k = Math.min(LS / R.logo.naturalWidth, LS / R.logo.naturalHeight), lw2 = R.logo.naturalWidth * k, lh2 = R.logo.naturalHeight * k;
+      ctx.drawImage(R.logo, lx + (LS - lw2) / 2, ly + (LS - lh2) / 2, lw2, lh2); ctx.restore();
+      ctx.beginPath(); ctx.arc(lx + LS / 2, ly + LS / 2, LS / 2 - 1, 0, Math.PI * 2); ctx.strokeStyle = PP.line; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(lx + LS / 2, ly + LS / 2, LS / 2, 0, Math.PI * 2); ctx.fillStyle = PP.accent; ctx.fill();
+      txt((name.replace(/[^A-Za-z0-9]/g, '').charAt(0) || 'B').toUpperCase(), lx + LS / 2, ly + LS / 2 + 14, 'bold 40px ' + FONT_H, '#ffffff', 'center');
+    }
+    var nameFont = fitFont(ctx, name, 'bold', 34, W - tx - P, 18).replace(FONT, FONT_H);
+    txt(name, tx, ly + (sub ? 36 : 52), nameFont, PP.ink);
+    if (sub) txt(sub, tx, ly + 62, fitFont(ctx, sub, '', 19, W - tx - P, 12), PP.headSub);
+    if (sub2) txt(sub2, tx, ly + 86, fitFont(ctx, sub2, '', 17, W - tx - P, 11), PP.headSub);
+    var HH = ly + LS + 22;
+    ctx.fillStyle = PP.line; ctx.fillRect(P, HH, W - 2 * P, 2);
+    txt(invoiceLike ? 'INVOICE' : 'RECEIPT', W - P, HH + 38, 'bold 17px ' + FONT, PP.accent, 'right');
 
     // info
-    y = HH + 62;
+    y = HH + 70;
     row(invoiceLike ? 'Invoice No.' : 'Receipt No.', o.order_code, true);
     row('Date', enDate(o.created_at), true);
     row('Customer', c.full_name, true);
@@ -170,14 +187,14 @@ dcModule('ReceiptView', function () {
       y += 4;
     }
 
-    // total
-    hr(y - 14); y += 16;
-    rrect(ctx, P, y, W - 2 * P, 76, 14, PP.totBg);
-    var tl = unpaid && !cancelled ? 'TOTAL DUE' : 'TOTAL';
-    txt(tl, P + 22, y + 47, 'bold 22px ' + FONT, PP.ink);
+    // total: garis ganda + angka besar, tanpa kotak warna
+    ctx.fillStyle = PP.ink; ctx.fillRect(P, y - 16, W - 2 * P, 3); ctx.fillRect(P, y - 8, W - 2 * P, 1);
+    y += 34;
+    var tl = unpaid && !cancelled ? 'Total due' : 'Total';
+    txt(tl, P, y + 12, 'bold 24px ' + FONT, PP.ink);
     var totalStr = pending ? 'After weighing' : enMoney(o.total);
-    txt(totalStr, W - P - 22, y + 51, fitFont(ctx, totalStr, 'bold', 38, W - 2 * P - 210, 20), PP.ink, 'right');
-    y += 76 + 42;
+    txt(totalStr, W - P, y + 14, fitFont(ctx, totalStr, 'bold', 42, W - 2 * P - 130, 20).replace(FONT, FONT_H), PP.accent, 'right');
+    y += 14 + 44;
 
     // payment
     var splitKeys = pay.split ? Object.keys(pay.split).filter(function (k) { return pay.split[k] > 0; }) : [];
@@ -192,8 +209,9 @@ dcModule('ReceiptView', function () {
       txt('- ' + enMoney(R.refund), W - P, y, '21px ' + FONT, PP.ink, 'right');
     }
     y += 22;
-    rrect(ctx, P, y, W - 2 * P, 62, 14, cancelled ? PP.cancelBg : (unpaid ? PP.unpaidBg : PP.paidBg));
-    txt(cancelled ? 'CANCELLED' : (unpaid ? 'UNPAID' : 'PAID ✓'), W / 2, y + 42, 'bold 30px ' + FONT, cancelled ? PP.cancelInk : (unpaid ? PP.unpaidInk : PP.paidInk), 'center');
+    var stc = cancelled ? PP.cancelInk : (unpaid ? PP.unpaidInk : PP.paidInk);
+    rrect(ctx, P, y, W - 2 * P, 62, 14, '#ffffff'); ctx.strokeStyle = stc; ctx.lineWidth = 3; ctx.stroke();
+    txt(cancelled ? 'CANCELLED' : (unpaid ? 'UNPAID' : 'PAID ✓'), W / 2, y + 42, 'bold 28px ' + FONT, stc, 'center');
     y += 62 + 18;
 
     // estimasi (tidak ditampilkan untuk pesanan dibatalkan)
@@ -205,8 +223,8 @@ dcModule('ReceiptView', function () {
       else if (o.current_delivery_at) { estLabel = 'Estimated delivery'; est = enDate(o.current_delivery_at); }
       else { estLabel = 'Estimated ready in ' + (hasShoe ? '6-12 hours' : enDuration(maxDur)); est = 'Counted from when we receive your items'; }
       rrect(ctx, P, y, W - 2 * P, 104, 14, PP.estBg);
-      txt(estLabel, P + 20, y + 38, fitFont(ctx, estLabel, '', 21, W - 2 * P - 40, 12), PP.estInk);
-      txt(est, P + 20, y + 78, fitFont(ctx, est, 'bold', 27, W - 2 * P - 40, 14), PP.estInk);
+      txt(estLabel, W / 2, y + 38, fitFont(ctx, estLabel, '', 21, W - 2 * P - 40, 12), PP.estInk, 'center');
+      txt(est, W / 2, y + 78, fitFont(ctx, est, 'bold', 27, W - 2 * P - 40, 14), PP.estInk, 'center');
       y += 104 + 46;
     } else y += 24;
 
@@ -216,13 +234,16 @@ dcModule('ReceiptView', function () {
       : 'Thank you for your payment!';
     txt(f1, W / 2, y, fitFont(ctx, f1, '', 20, W - 2 * P, 12), PP.label, 'center'); y += 36;
     // kalimat ungu = "Teks penutup nota" di Pengaturan; bila kosong pakai kalimat bawaan
-    var f2 = String(R.biz.receipt_footer || '').trim() || ('Thank you for washing at ' + (/laundry/i.test(name) ? name : name + ' Laundry') + '!');
+    var f2 = String(R.biz.receipt_footer || '').trim() || ('Thank you for choosing ' + name + '.');
     ctx.font = 'bold 21px ' + FONT;
     wrapLines(ctx, f2, W - 2 * P - 40).forEach(function (ln) { txt(ln, W / 2, y, 'bold 21px ' + FONT, PP.ink, 'center'); y += 30; });
-    y += 18;
-    ctx.fillStyle = PP.band; ctx.fillRect(0, y, W, 58);
-    txt('Fresh Laundry, Happy Days ♡', W / 2, y + 37, 'bold 20px ' + FONT, PP.ink, 'center');
-    return y + 58;
+    y += 10;
+    ctx.fillStyle = PP.accent; ctx.fillRect(W / 2 - 24, y, 48, 3); y += 34;
+    // kalimat penutup kecil: setelan cabang "receipt_note"; bila kosong pakai kalimat netral
+    var f3 = String(R.biz.receipt_note || '').trim() || 'We appreciate your trust.';
+    ctx.font = 'italic 19px ' + FONT;
+    wrapLines(ctx, f3, W - 2 * P - 40).forEach(function (ln) { txt(ln, W / 2, y, 'italic 19px ' + FONT, PP.label, 'center'); y += 28; });
+    return y + 30;
   }
 
   function makeReceiptCanvas(R) {
@@ -260,8 +281,20 @@ dcModule('ReceiptView', function () {
     box.appendChild(status);
     var b = await DC.getBiz();
     if (!b) { status.textContent = 'Gagal memuat pengaturan nota. Muat ulang halaman.'; return; }
+    // setelan + logo milik CABANG pesanan ini (bukan cabang yang sedang dipilih pengguna)
+    b = Object.assign({}, b); var logoImg = null;
+    var bo = (d.order && d.order.branch_id) || (DC.curBranch && DC.curBranch()) || '';
+    if (bo) {
+      try {
+        var rs = await Promise.all([call('branch.settings', { branch_id: bo }, { quiet: true }), call('branch.asset', { branch_id: bo }, { quiet: true })]);
+        if (rs[0] && rs[0].ok && rs[0].data) { var ef = rs[0].data.effective || {}; ['outlet_name', 'outlet_address', 'wa_number', 'open_hours', 'receipt_footer', 'receipt_note'].forEach(function (k) { if (ef[k]) b[k] = ef[k]; }); }
+        if (rs[1] && rs[1].ok && rs[1].data && rs[1].data.logo_own && rs[1].data.logo) {
+          logoImg = await new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = rs[1].data.logo; });
+        }
+      } catch (e) { /* tanpa logo/setelan cabang: pakai setelan umum */ }
+    }
     var canvas;
-    try { canvas = makeReceiptCanvas({ d: d, biz: b, unpaid: invoice, cancelled: cancelled, refund: d.refund_total || 0 }); }
+    try { canvas = makeReceiptCanvas({ d: d, biz: b, logo: logoImg, unpaid: invoice, cancelled: cancelled, refund: d.refund_total || 0 }); }
     catch (e) { status.textContent = 'Gagal membuat gambar. Muat ulang halaman.'; return; }
     var o = d.order, c = d.customer, waNum = digits(c.whatsapp);
     var name = (cancelled ? 'nota-batal-' : invoice ? 'tagihan-' : 'nota-') + o.order_code + '.jpg';

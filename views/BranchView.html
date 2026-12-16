@@ -144,7 +144,7 @@ dcModule('BranchView', function () {
 
   // ---------- Setelan satu cabang: logo, QRIS, WA, jam buka, catatan nota ----------
   var SET_FIELDS = [['outlet_name', 'Nama outlet (tampil di nota)', 'text'], ['outlet_address', 'Alamat outlet', 'text'], ['wa_number', 'Nomor WhatsApp cabang', 'tel'],
-    ['open_hours', 'Jam buka', 'text'], ['receipt_footer', 'Catatan di bawah nota', 'text']];
+    ['open_hours', 'Jam buka', 'text'], ['receipt_footer', 'Catatan di bawah nota', 'text'], ['receipt_note', 'Kalimat penutup kecil di nota (opsional)', 'text']];
   function fileToData(file, maxSide, qr) {
     return new Promise(function (res, rej) {
       var fr = new FileReader(); fr.onerror = function () { rej(); };
