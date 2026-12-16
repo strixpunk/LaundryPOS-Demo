@@ -239,9 +239,9 @@
 
 <div id="dcModal" class="mbg hidden" role="dialog" aria-modal="true"><div class="mbox"><h3 id="mTitle"></h3><p id="mText"></p><div id="mBtns"></div></div></div>
 <div id="nv" class="nv hidden" role="status"><span>Versi baru aplikasi tersedia.</span><a id="nvb" target="_top" href="#">Muat ulang sekarang</a></div>
-<div id="clk" class="hidden" aria-label="Jam WITA dan WIB">
-  <div class="wita"><b>WITA</b><em><span id="ckA">--:--:--</span><small id="cdA"></small></em><i>Bali</i></div>
-  <div class="wib"><b>WIB</b><em><span id="ckB">--:--:--</span><small id="cdB"></small></em><i>Jawa</i></div>
+<div id="clk" class="hidden" aria-label="Jam setempat">
+  <div class="wita"><b id="ckLa">WITA</b><em><span id="ckA">--:--:--</span><small id="cdA"></small></em><i id="ckPa">Bali</i></div>
+  <div class="wib" id="ckBox"><b id="ckLb">WIB</b><em><span id="ckB">--:--:--</span><small id="cdB"></small></em><i id="ckPb">Jawa</i></div>
 </div>
 <div id="dcBusy" class="busy hidden"><div class="loader"><div class="dots"><i></i><i></i><i></i></div><div class="ltxt">Sedang memproses, mohon tunggu...</div></div></div>
 
@@ -679,11 +679,15 @@
     });
   })();
 
-  // ---------- Jam WITA (Bali) dan WIB, tidak bergantung zona waktu HP ----------
+  // ---------- Jam setempat (zona aplikasi) + jam kedua opsional, tidak bergantung zona waktu HP ----------
   (function () {
     var f = function (z) { return new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }); };
     var g = function (z) { return new Intl.DateTimeFormat('en-GB', { timeZone: z, day: '2-digit', month: '2-digit', year: 'numeric' }); };
-    var a = f('Asia/Makassar'), b = f('Asia/Jakarta'), da = g('Asia/Makassar'), db = g('Asia/Jakarta');
+    // Zona utama = zona aplikasi (config.js). Jam kedua (zona lain) hanya tampil bila config.js mengisinya.
+    var z1 = window.DC_TZ || 'Asia/Makassar', z2 = window.DC_TZ == null ? 'Asia/Jakarta' : (window.DC_TZ2 || '');
+    $('ckLa').textContent = window.DC_TZL || 'WITA'; $('ckPa').textContent = window.DC_TZP == null ? 'Bali' : window.DC_TZP;
+    if (z2) { $('ckLb').textContent = window.DC_TZL2 || 'WIB'; $('ckPb').textContent = window.DC_TZP2 == null ? 'Jawa' : window.DC_TZP2; } else { $('ckBox').style.display = 'none'; }
+    var a = f(z1), b = f(z2 || z1), da = g(z1), db = g(z2 || z1);
     function tick() {
       var d = new Date();
       $('ckA').textContent = a.format(d); $('ckB').textContent = b.format(d); $('cdA').textContent = da.format(d); $('cdB').textContent = db.format(d);
@@ -692,7 +696,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-D9';
+  var CLIENT_BUILD = '20261216-Z1';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -742,8 +746,8 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-D9';
-  window.DC_BUILD_ID = '20261216-D9';
+  var V = window.DC_BUILD || '20261216-Z1';
+  window.DC_BUILD_ID = '20261216-Z1';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
@@ -787,7 +791,7 @@ function jsonish_(v) {
 function logDt_(v) {
   if (!v) return '';
   var d = new Date(v);
-  return isNaN(d.getTime()) ? String(v) : new Date(d).toLocaleString('en-GB', { timeZone: 'Asia/Makassar', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') + ' WITA';
+  return isNaN(d.getTime()) ? String(v) : new Date(d).toLocaleString('en-GB', { timeZone: (window.DC_TZ || 'Asia/Makassar'), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') + ' ' + (window.DC_TZL || 'WITA');
 }
 function logRp_(n) { return 'Rp ' + fmtRp_(n); }
 function logPay_(m) { return LOG_PAY_[m] || m || '-'; }
