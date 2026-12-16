@@ -43,8 +43,8 @@ dcModule('NavView', function () {
   var NT = { unread: 0, items: [], at: 0 };
   function ntfWhen(iso) {
     try { var d = new Date(iso), p = function (n) { return String(n).padStart(2, '0'); };
-      var w = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);   // tampil WITA
-      return p(w.getDate()) + '/' + p(w.getMonth() + 1) + ' ' + p(w.getHours()) + ':' + p(w.getMinutes()) + ' WITA'; } catch (e) { return ''; }
+      var w = new Date(d.getTime() + (d.getTimezoneOffset() + (window.DC_TZO || 480)) * 60000);   // tampil WIB
+      return p(w.getDate()) + '/' + p(w.getMonth() + 1) + ' ' + p(w.getHours()) + ':' + p(w.getMinutes()) + ' WIB'; } catch (e) { return ''; }
   }
   function paintBell() {
     var vis = !!state.user && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden');

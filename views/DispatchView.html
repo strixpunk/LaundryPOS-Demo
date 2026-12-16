@@ -130,7 +130,7 @@ dcModule('DispatchView', function () {
   TITLES['v-kur'] = 'Tugas Kurir'; TITLES['v-dsp'] = 'Dispatch Kurir'; BACK_BTN['v-dsp'] = 'btnDspBack';
   if (typeof WIDE_VIEWS !== 'undefined' && WIDE_VIEWS.indexOf('v-dsp') < 0) WIDE_VIEWS.push('v-dsp');   // layar PC: halaman lebar
   function rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
-  function hhmm(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString('id-ID', { timeZone: 'Asia/Makassar', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  function hhmm(iso) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString('id-ID', { timeZone: (window.DC_TZ || 'Asia/Makassar'), day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   function isOwner() { return state.user && state.user.role === 'owner'; }
   function isOA() { return state.user && (state.user.role === 'owner' || state.user.role === 'admin'); }
   var STL = { tersedia: 'Belum ada kurir', diambil: 'Diambil kurir', menuju_pelanggan: 'Menuju pelanggan', sampai: 'Di lokasi', dijemput: 'Barang dijemput', diterima_outlet: 'Selesai (di outlet)',
@@ -848,10 +848,10 @@ dcModule('DispatchView', function () {
   // ---------- rolling zona harian (owner) ----------
   function dspRotPaint(d) {
     var host = $('dRot'); host.textContent = ''; var cf = d.cfg || {}, c = mk('div', 'dsp-card');
-    c.appendChild(mk('div', 'ln mut', 'Bila ON, setiap hari pada jam di bawah (WITA) zona prioritas kurir dibagi ulang bergiliran supaya adil: hari ini zona dekat, besok zona jauh, dan seterusnya. Kurir berstatus Offline dilewati. Zona tetap hanya prioritas; setelah jendela prioritas, order terbuka untuk semua kurir.'));
+    c.appendChild(mk('div', 'ln mut', 'Bila ON, setiap hari pada jam di bawah (WIB) zona prioritas kurir dibagi ulang bergiliran supaya adil: hari ini zona dekat, besok zona jauh, dan seterusnya. Kurir berstatus Offline dilewati. Zona tetap hanya prioritas; setelah jendela prioritas, order terbuka untuk semua kurir.'));
     c.appendChild(mk('span', 'dsp-lbl', 'Rolling otomatis'));
     var on = mk('select'); [['false', 'OFF (zona diatur manual)'], ['true', 'ON (bergiliran tiap hari)']].forEach(function (x) { var o = mk('option', '', x[1]); o.value = x[0]; if (String(!!cf.zone_rotation) === x[0]) o.selected = true; on.appendChild(o); }); c.appendChild(on);
-    c.appendChild(mk('span', 'dsp-lbl', 'Jam rolling setiap hari (WITA)'));
+    c.appendChild(mk('span', 'dsp-lbl', 'Jam rolling setiap hari (WIB)'));
     var hr = mk('input'); hr.inputMode = 'numeric'; hr.value = String(cf.rotation_hour == null ? 6 : cf.rotation_hour); c.appendChild(hr);
     c.appendChild(mk('span', 'dsp-help', 'Jam berapa zona dibagi ulang, SEKALI sehari. Isi 0–23: 0 atau 24 = tengah malam (00.00), 6 = jam 6 pagi. Bukan "tiap berapa jam".'));
     if (cf.rotation_last) c.appendChild(mk('div', 'ln mut', 'Rolling terakhir: ' + cf.rotation_last));

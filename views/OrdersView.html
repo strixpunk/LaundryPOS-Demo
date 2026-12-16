@@ -420,10 +420,10 @@ dcModule('OrdersView', function () {
     DC.copyText(L.join('\n'), 'Laporan tersalin');
   };
 
-  // ----- tanggal WITA -----
+  // ----- tanggal WIB -----
   function wymd(off) {
     var t = new Date(Date.now() + (off || 0) * 864e5);
-    var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: (window.DC_TZ || 'Asia/Makassar'), year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
     return p;
   }
 
@@ -947,7 +947,7 @@ dcModule('OrdersView', function () {
     if (!iso) return null;
     var dt = new Date(iso);
     if (isNaN(dt.getTime())) return null;
-    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(dt);
+    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: (window.DC_TZ || 'Asia/Makassar'), year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(dt);
     var o = {};
     parts.forEach(function (p) { o[p.type] = p.value; });
     return { y: +o.year, m: +o.month, d: +o.day, hh: (+o.hour) % 24, mm: +o.minute };
@@ -972,8 +972,8 @@ dcModule('OrdersView', function () {
   function buildReport(d) {
     var o = d.order, c = d.customer, paid = !!d.payment && d.payment.status === 'lunas';
     var created = wparts(o.created_at), L = [];
-    // format: "10 Des | 19.00 WITA"
-    function dw(w) { return w ? w.d + ' ' + MONTHS[w.m - 1] + ' | ' + tDot(w) + ' WITA' : '-'; }
+    // format: "10 Des | 19.00 WIB"
+    function dw(w) { return w ? w.d + ' ' + MONTHS[w.m - 1] + ' | ' + tDot(w) + ' WIB' : '-'; }
     L.push('🏷️ ORDER ' + o.order_code);
     if (o.status === 'Dibatalkan') L.push('❌ DIBATALKAN');
     L.push('👤 ' + c.full_name);
@@ -1339,8 +1339,8 @@ dcModule('OrdersView', function () {
     if (partner && DC.isEditor() && !d.deleted && ['Selesai', 'Dibatalkan'].indexOf(o.status) < 0) {
       box.appendChild(smallBtn(o.est_completion_at ? 'Ubah estimasi antar' : 'Atur estimasi antar', function () {
         askReason({
-          title: 'Estimasi antar partner', text: 'Pesanan partner tidak punya estimasi otomatis. Isi tanggal dan jam laundry akan diantar (waktu Bali / WITA).',
-          needReason: false, go: 'Simpan estimasi', input: { type: 'datetime-local', label: 'Tanggal dan jam (WITA)', value: toLocalInput(o.est_completion_at) },
+          title: 'Estimasi antar partner', text: 'Pesanan partner tidak punya estimasi otomatis. Isi tanggal dan jam laundry akan diantar (waktu Bali / WIB).',
+          needReason: false, go: 'Simpan estimasi', input: { type: 'datetime-local', label: 'Tanggal dan jam (WIB)', value: toLocalInput(o.est_completion_at) },
           run: function (val) {
             if (!val) return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Isi tanggal dan jam estimasi antar.' } });
             return call('orders.setEst', { order_id: o.order_id, est_at: val });

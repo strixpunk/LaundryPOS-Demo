@@ -57,8 +57,8 @@ dcModule('BotView', function () {
   function isOwner() { return !!(state.user && state.user.role === 'owner'); }
   function close() { ov.classList.remove('on'); }
   function fmt(iso) {
-    var d = new Date(iso); if (isNaN(d)) return ''; d = new Date(d.getTime() + 8 * 3600000);
-    return d.getUTCDate() + ' ' + BLN[d.getUTCMonth()] + ' ' + String(d.getUTCHours()).padStart(2, '0') + '.' + String(d.getUTCMinutes()).padStart(2, '0') + ' WITA';
+    var d = new Date(iso); if (isNaN(d)) return ''; d = new Date(d.getTime() + (window.DC_TZO || 480) * 60000);
+    return d.getUTCDate() + ' ' + BLN[d.getUTCMonth()] + ' ' + String(d.getUTCHours()).padStart(2, '0') + '.' + String(d.getUTCMinutes()).padStart(2, '0') + ' WIB';
   }
   function fail(r, def) {
     if (r.error && r.error.code === 'AUTH') { close(); goLogin(r.error.message); return true; }

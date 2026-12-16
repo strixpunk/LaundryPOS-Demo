@@ -82,11 +82,11 @@ dcModule('AbsenView', function () {
   ph.onclick = function (e) { if (e.target === ph || e.target.tagName === 'BUTTON') ph.classList.remove('on'); };
 
   // ---------- bantuan umum ----------
-  var TZ = 'Asia/Makassar';
+  var TZ = (window.DC_TZ || 'Asia/Makassar');
   var HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   function role() { return state.user && state.user.role; }
   function jam(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }); }
-  function tgl(ymd, long) { var d = new Date(ymd + 'T12:00:00+08:00'); return d.toLocaleDateString('id-ID', { timeZone: TZ, weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', year: long ? 'numeric' : undefined }); }
+  function tgl(ymd, long) { var d = new Date(ymd + 'T12:00:00' + (window.DC_TZOS || '+08:00')); return d.toLocaleDateString('id-ID', { timeZone: TZ, weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', year: long ? 'numeric' : undefined }); }
   function nowTxt() { return new Date().toLocaleString('id-ID', { timeZone: TZ, weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }); }
   function dist(a1, o1, a2, o2) { var R = 6371000, r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2), y = Math.sin((o2 - o1) * r / 2); return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a1 * r) * Math.cos(a2 * r) * y * y)); }
   function mTxt(m) { return m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m'; }
@@ -95,7 +95,7 @@ dcModule('AbsenView', function () {
     (outlets || []).forEach(function (o) { if (!o.is_active || o.lat == null || o.lng == null) return; var d = dist(pos.lat, pos.lng, o.lat, o.lng); if (!best || d < best.d) best = { o: o, d: d }; });
     return best;
   }
-  function jw(iso) { return iso ? jam(iso) + ' WITA' : ''; }
+  function jw(iso) { return iso ? jam(iso) + ' WIB' : ''; }
   var LBL = { hadir: ['Hadir', '#1f9d62'], telat: ['Telat', '#e0a106'], cuti: ['Cuti', '#2a8c82'], izin: ['Izin', '#2f7fd1'], sakit: ['Sakit', '#138a8a'], libur: ['Libur', '#aec0bc'], bolos: ['Bolos', '#d9534f'] };
   var KIND = { cuti: '🌴 Cuti', izin: '📄 Izin', sakit: '🤒 Sakit' };
   var STS = { pending: ['Menunggu', '#fff1cc', '#8a5a00'], approved: ['Disetujui', '#DDF3E6', '#17683f'], rejected: ['Ditolak', '#fde2e0', '#a52a24'], cancelled: ['Dibatalkan', '#eee', '#666'] };
@@ -148,7 +148,7 @@ dcModule('AbsenView', function () {
     if (!p) return 'Jadwal belum diatur Owner';
     if (p.kind === 'none') return p.label === 'Jadwal belum diatur' ? 'Jadwal belum diatur Owner' : p.label;
     if (p.off) return '🏖️ Libur';
-    return (p.kind === 'free' ? '' : '🕘 ') + p.label + (p.kind === 'shift' ? ' WITA' : '');
+    return (p.kind === 'free' ? '' : '🕘 ') + p.label + (p.kind === 'shift' ? ' WIB' : '');
   }
   function schedTxt(s) {
     if (!s || !s.work_start) return 'Jadwal belum diatur Owner';
@@ -190,7 +190,7 @@ dcModule('AbsenView', function () {
         g.save(); if (mirror) { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh); g.restore();
         g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H - 74, W, 74);
         g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.fillText((state.user.full_name || '') + ' · ' + title, 14, H - 44);
-        g.font = '16px sans-serif'; g.fillText(nowTxt() + ' WITA', 14, H - 18);
+        g.font = '16px sans-serif'; g.fillText(nowTxt() + ' WIB', 14, H - 18);
         return c.toDataURL('image/jpeg', 0.62);
       }
       function review() {
@@ -270,10 +270,10 @@ dcModule('AbsenView', function () {
     if (!d.enabled) { H.appendChild(mk('div', 'info', 'Sistem absensi sedang tidak aktif. Anda tidak perlu absen untuk saat ini.')); }
     else {
       var c = d.current, st = mk('div', 'ab-steps');
-      function step(lbl, iso, cls, extra) { var b = mk('div', 'ab-st' + (iso ? ' ' + (cls || 'done') : '')); b.appendChild(document.createTextNode(lbl)); var bb = mk('b', '', iso ? jam(iso) : '—'); if (iso) bb.appendChild(mk('span', 'ab-w', 'WITA')); b.appendChild(bb); if (extra) b.appendChild(mk('div', '', extra)); st.appendChild(b); }
+      function step(lbl, iso, cls, extra) { var b = mk('div', 'ab-st' + (iso ? ' ' + (cls || 'done') : '')); b.appendChild(document.createTextNode(lbl)); var bb = mk('b', '', iso ? jam(iso) : '—'); if (iso) bb.appendChild(mk('span', 'ab-w', 'WIB')); b.appendChild(bb); if (extra) b.appendChild(mk('div', '', extra)); st.appendChild(b); }
       step('Masuk', c && c.in_at, c && c.late_min ? 'late' : 'done', c && c.late_min ? 'Terlambat ' + c.late_min + ' menit' : (c && c.in_dist_m != null ? '±' + mTxt(c.in_dist_m) + ' dari outlet' : ''));
       step('Keluar', c && c.out_at, 'done', c && c.out_at ? (c.overtime_min ? 'Lembur ' + c.overtime_min + ' menit (' + ({ pending: 'menunggu persetujuan', approved: 'disetujui', rejected: 'ditolak' }[c.ot_status] || '') + ')' : c.early_min ? 'Pulang ' + c.early_min + ' menit lebih awal' : '') : (c && c.plan_end ? 'Shift selesai ' + jw(c.plan_end) : ''));
-      if (c && c.plan_label) st.appendChild(Object.assign(mk('div', 'ab-mut', 'Shift: ' + c.plan_label + (c.plan_start ? ' WITA' : '')), { style: 'grid-column:1/-1' }));
+      if (c && c.plan_label) st.appendChild(Object.assign(mk('div', 'ab-mut', 'Shift: ' + c.plan_label + (c.plan_start ? ' WIB' : '')), { style: 'grid-column:1/-1' }));
       if (d.break_enabled || (c && c.break_out_at)) { step('Mulai istirahat', c && c.break_out_at); step('Selesai istirahat', c && c.break_in_at); }
       var card = mk('div', 'ab-card'); card.appendChild(st);
       if (d.leave_today && !c) card.appendChild(mk('div', 'ab-warn', (KIND[d.leave_today.kind] || d.leave_today.kind) + ' hari ini ' + (d.leave_today.status === 'approved' ? 'sudah disetujui.' : 'masih menunggu persetujuan.') + ' Presensi tetap bisa dilakukan bila Anda masuk kerja.'));
@@ -289,7 +289,7 @@ dcModule('AbsenView', function () {
       } else card.appendChild(mk('div', 'ab-ok', '✅ Presensi hari ini selesai. Terima kasih!'));
       var rules = [];
       if (d.require_location) rules.push('Presensi masuk & keluar harus di lokasi laundry (maks. 100 m dari outlet).');
-      rules.push('Wajib selfie saat presensi masuk & keluar. Semua jam memakai waktu Bali (WITA), dicatat dari server.');
+      rules.push('Wajib selfie saat presensi masuk & keluar. Semua jam memakai waktu Bali (WIB), dicatat dari server.');
       if (d.plan && d.plan.kind === 'shift') rules.push('Toleransi terlambat ' + d.late_tol_min + ' menit dari jam mulai shift.' + (d.ot_enabled ? ' Lembur tercatat bila presensi keluar lebih dari ' + d.ot_min + ' menit setelah shift selesai, lalu menunggu persetujuan admin/owner.' : ''));
       var ul = mk('div', 'ab-mut'); ul.style.marginTop = '10px'; ul.textContent = rules.join(' '); card.appendChild(ul);
       H.appendChild(card);
@@ -300,7 +300,7 @@ dcModule('AbsenView', function () {
       var hc = mk('div', 'ab-card');
       hist.forEach(function (x) {
         var r = mk('div', 'ab-row'); r.appendChild(mk('div', 'd', tgl(x.work_date)));
-        var t = mk('div', 't', jam(x.in_at) + ' – ' + (x.out_at ? jam(x.out_at) : '?') + ' WITA');
+        var t = mk('div', 't', jam(x.in_at) + ' – ' + (x.out_at ? jam(x.out_at) : '?') + ' WIB');
         if (x.late_min) t.appendChild(mk('span', 'ab-tag red', 'telat ' + x.late_min + 'm'));
         if (x.overtime_min) t.appendChild(mk('span', 'ab-tag ' + (x.ot_status === 'approved' ? 'grn' : x.ot_status === 'rejected' ? 'red' : 'yel'), 'lembur ' + x.overtime_min + 'm' + (x.ot_status === 'pending' ? ' (menunggu)' : x.ot_status === 'rejected' ? ' (ditolak)' : '')));
         if (x.early_min) t.appendChild(mk('span', 'ab-tag yel', 'pulang cepat ' + x.early_min + 'm'));
@@ -456,8 +456,8 @@ dcModule('AbsenView', function () {
       var r = mk('div', 'ab-row'), nm = mk('div', 'd', s.name); nm.style.width = '110px'; r.appendChild(nm);
       var t = mk('div', 't'), tag = mk('span', 'ab-tag', (LBL[lb] || [lb])[0] + (x.pending ? ' · menunggu' : '')); tag.style.background = (LBL[lb] || ['', '#999'])[1]; tag.style.color = '#fff'; tag.style.marginLeft = '0'; t.appendChild(tag);
       var info = [];
-      if (x.l === 'hadir') { info.push(jam(x.in) + ' – ' + (x.out ? jam(x.out) : '…') + ' WITA'); if (x.late) info.push('telat ' + x.late + ' mnt'); if (x.ot) info.push('lembur ' + x.ot + ' mnt' + (x.ot_status === 'pending' ? ' (menunggu)' : x.ot_status === 'rejected' ? ' (ditolak)' : '')); if (x.early) info.push('pulang cepat ' + x.early + ' mnt'); }
-      if (x.l === 'bolos' && x.shift) info.push('jadwal ' + x.shift + ' WITA');
+      if (x.l === 'hadir') { info.push(jam(x.in) + ' – ' + (x.out ? jam(x.out) : '…') + ' WIB'); if (x.late) info.push('telat ' + x.late + ' mnt'); if (x.ot) info.push('lembur ' + x.ot + ' mnt' + (x.ot_status === 'pending' ? ' (menunggu)' : x.ot_status === 'rejected' ? ' (ditolak)' : '')); if (x.early) info.push('pulang cepat ' + x.early + ' mnt'); }
+      if (x.l === 'bolos' && x.shift) info.push('jadwal ' + x.shift + ' WIB');
       if (x.reason) info.push(x.reason);
       if (info.length) t.appendChild(document.createTextNode(' ' + info.join(' · ')));
       r.appendChild(t); det.appendChild(r);
@@ -503,7 +503,7 @@ dcModule('AbsenView', function () {
     if (!d.ots.length) H.appendChild(mk('div', 'ab-mut', 'Tidak ada lembur menunggu.'));
     d.ots.forEach(function (x) {
       var c = mk('div', 'ab-card'), h = mk('div', 'ab-head'), n = mk('div', 'n');
-      h.appendChild(mk('div', 'ab-av', initials(x.name))); n.appendChild(mk('b', '', x.name + ' · lembur ' + x.overtime_min + ' menit')); n.appendChild(mk('small', '', tgl(x.work_date) + (x.plan_label ? ' · shift ' + x.plan_label + ' WITA' : ''))); h.appendChild(n); c.appendChild(h);
+      h.appendChild(mk('div', 'ab-av', initials(x.name))); n.appendChild(mk('b', '', x.name + ' · lembur ' + x.overtime_min + ' menit')); n.appendChild(mk('small', '', tgl(x.work_date) + (x.plan_label ? ' · shift ' + x.plan_label + ' WIB' : ''))); h.appendChild(n); c.appendChild(h);
       c.appendChild(mk('div', 'ab-mut', 'Masuk ' + jam(x.in_at) + ' · keluar ' + jw(x.out_at) + (x.plan_end ? ' · shift selesai ' + jw(x.plan_end) : '')));
       c.appendChild(btns(x.can_decide, 'att.otDecide', 'att_id', x.att_id));
       H.appendChild(c);
@@ -650,7 +650,7 @@ dcModule('AbsenView', function () {
       else r.appendChild(mk('span'));
       return r;
     }
-    var hh = mk('div', 'ab-mut'); hh.style.margin = '6px 0 0'; hh.innerHTML = '<b>Jam mulai – jam selesai dalam WITA</b> (waktu Bali)'; sc.appendChild(hh);
+    var hh = mk('div', 'ab-mut'); hh.style.margin = '6px 0 0'; hh.innerHTML = '<b>Jam mulai – jam selesai dalam WIB</b> (waktu Bali)'; sc.appendChild(hh);
     (d.shifts || []).forEach(function (x) { sc.appendChild(shRow(x)); });
     sc.appendChild(shRow(null));
     H.appendChild(sc);
@@ -684,7 +684,7 @@ dcModule('AbsenView', function () {
           ORD.forEach(function (i) {
             var tr = mk('tr'), cur = st.week[String(i)] || [];
             tr.appendChild(mk('td', '', HARI[i]));
-            var s1 = mk('select'); opt(s1, '', '🏖️ Libur', !cur[0]); (d.shifts || []).forEach(function (x) { opt(s1, x.shift_id, x.name + ' ' + x.start_time + '–' + x.end_time + ' WITA', cur[0] === x.shift_id); });
+            var s1 = mk('select'); opt(s1, '', '🏖️ Libur', !cur[0]); (d.shifts || []).forEach(function (x) { opt(s1, x.shift_id, x.name + ' ' + x.start_time + '–' + x.end_time + ' WIB', cur[0] === x.shift_id); });
             s1.className = cur[0] ? '' : 'off';
             var td1 = mk('td'); td1.appendChild(s1); tr.appendChild(td1);
             var s2 = null;
