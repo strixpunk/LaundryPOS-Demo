@@ -247,7 +247,10 @@
 
 <script>
   var KEY = 'dc_token';
-  var ROLE = { owner: 'Owner', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' };
+  var ROLE = { developer: 'Developer', owner: 'Owner', manager: 'Manager', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' };
+  // M1: Developer & Manager memakai tampilan Owner (server tetap membatasi); peran asli di real_role
+  function uiUser(u) { if (u && !u.real_role) { u.real_role = u.role; if (u.role === 'developer' || u.role === 'manager') u.role = 'owner'; } return u; }
+  (window.DC = window.DC || {}).realRole = function () { return state.user ? (state.user.real_role || state.user.role) : ''; };
   var VIEWS = ['loading', 'v-login', 'v-change', 'v-home', 'v-users', 'v-form', 'v-result', 'v-confirm', 'v-setpw'];
   var state = { token: null, user: null, users: [] };
   var form = { mode: 'create', id: null };
@@ -435,7 +438,7 @@
   function goHome() {
     $('hName').textContent = state.user.full_name;
     $('hAv').textContent = String(state.user.full_name || '?').trim().charAt(0).toUpperCase();
-    $('hRole').textContent = (ROLE[state.user.role] || state.user.role).toUpperCase();
+    $('hRole').textContent = (ROLE[window.DC.realRole()] || window.DC.realRole()).toUpperCase();
     var canManage = ['owner', 'admin'].indexOf(state.user.role) >= 0;
     $('btnUsers').classList.toggle('hidden', !canManage);
     $('btnUsers').textContent = state.user.role === 'owner' ? 'Kelola Pengguna' : 'Kelola Kurir';
@@ -470,7 +473,7 @@
     var r = await call('auth.login', { username: $('lu').value, password: $('lp').value });
     busy(b, false, 'Masuk');
     if (!r.ok) { $('msgLogin').textContent = r.error.message; return; }
-    state.token = r.data.token; state.user = r.data.user; store(state.token);
+    state.token = r.data.token; state.user = uiUser(r.data.user); store(state.token);
     $('lp').value = '';
     route();
   };
@@ -696,7 +699,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-N2';
+  var CLIENT_BUILD = '20261216-M1';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -738,7 +741,7 @@
     state.token = t;
     var r = await call('auth.me');
     if (!r.ok) { goLogin(''); return; }
-    state.user = r.data.user;
+    state.user = uiUser(r.data.user);
     route();
   })();
 </script>
@@ -746,8 +749,8 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-N2';
-  window.DC_BUILD_ID = '20261216-N2';
+  var V = window.DC_BUILD || '20261216-M1';
+  window.DC_BUILD_ID = '20261216-M1';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
