@@ -510,7 +510,7 @@ dcModule('DispatchView', function () {
   function paintSwitch(host, withBtn) {
     host.textContent = '';
     if (!isOwner()) return;
-    var row = mk('div', 'dsp-sw'), tx = mk('div', 'tx'); tx.appendChild(mk('b', '', 'Dispatch Kurir' + (D.bname ? ' · ' + D.bname : '')));
+    var row = mk('div', 'dsp-sw'), tx = mk('div', 'tx'); tx.appendChild(mk('b', '', D.bname ? 'Cabang ' + D.bname : 'Dispatch Kurir'));
     tx.appendChild(mk('small', '', (D.on ? 'AKTIF — tugas dibuat otomatis dan kurir bisa rebutan ambil' : 'OFF — kurir ditangani manual (cocok bila kurir masih sedikit)') + '. Saklar ini hanya untuk cabang ini; cabang lain diatur sendiri.'));
     var sw = mk('button', 'sw' + (D.on ? ' on' : '')); sw.setAttribute('aria-label', 'Sistem Dispatch Kurir');
     sw.onclick = async function () {

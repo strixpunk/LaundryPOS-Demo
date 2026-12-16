@@ -44,11 +44,19 @@
 #dcBr .row.u{flex-direction:column;align-items:stretch;gap:6px}
 #dcBr .row.u .tx{flex:none;width:100%}
 #dcBr .row.u select{width:100%!important;max-width:100%!important;padding:9px;font-size:15px}
+#dcBr .thm{flex:none;width:40px;height:40px;border-radius:50%;background:#0f4c4a;color:#fff;font:800 18px/40px sans-serif;text-align:center;overflow:hidden;display:block}
+#dcBr .thm img{display:block;width:100%;height:100%;object-fit:cover}
+#dcBr .imgbox{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
+#dcBr .imgbox .pv{flex:none;width:92px;height:92px;border-radius:14px;border:1.5px dashed #b9e0d8;background:#f4fbfa;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#75968f;font-size:12px;text-align:center}
+#dcBr .imgbox .pv img{max-width:100%;max-height:100%;display:block}
+#dcBr .imgbox .bt{display:flex;gap:6px;flex-wrap:wrap}
+#dcBr .imgbox .bt button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;background:#e0efec;color:#56756e;font-size:13px}
+#dcBr .pill.dsp{background:#eef3ff;color:#2d3f73}
 </style>
 <script>
 dcModule('BranchView', function () {
   var ov = mk('div'); ov.id = 'dcBrOv'; var root = mk('div'); root.id = 'dcBr'; ov.appendChild(root); document.body.appendChild(ov);
-  var S = { br: [], mine: '', users: [], form: null, msg: '', msgOk: true };
+  var S = { br: [], mine: '', users: [], lg: {}, form: null, set: null, msg: '', msgOk: true };
   var ROLE = { owner: 'Owner', admin: 'Admin', cs: 'Kasir', kurir: 'Kurir' };
   function close() { ov.classList.remove('on'); }
   function fail(r, def) {
@@ -62,11 +70,13 @@ dcModule('BranchView', function () {
     S.br = a.data.branches || []; S.mine = a.data.mine || '';
     var u = await call('users.list', {}, { quiet: true }); S.users = u.ok ? (u.data.users || u.data || []) : [];
     paint();
+    await Promise.all(S.br.map(function (b) { return call('branch.asset', { branch_id: b.branch_id }, { quiet: true }).then(function (x) { S.lg[b.branch_id] = (x.ok && x.data.logo_own) ? x.data.logo || '' : ''; }); }));
+    if (!S.set) paint();
   }
   async function act(action, payload, okMsg) {
     var r = await call(action, payload, { quiet: true });
     if (!r.ok) { if (fail(r, 'Gagal menyimpan.')) return false; paint(); return false; }
-    S.msg = okMsg; S.msgOk = true; S.form = null; await load(); return true;
+    S.msg = okMsg; S.msgOk = true; S.form = null; await load(); if (DC.refreshBranches) DC.refreshBranches(); return true;
   }
   function blank() { return { branch_id: '', name: '', brand_id: '', address: '', map_link: '', lat: '', lng: '', phone: '', order_prefix: '', notes: '', is_active: true }; }
   function card(h, sub) { var c = mk('div', 'card'); c.appendChild(mk('h3', '', h)); if (sub) c.appendChild(mk('div', 'sub', sub)); return c; }
@@ -93,11 +103,13 @@ dcModule('BranchView', function () {
     var c = card('Daftar cabang', 'Cabang utama dan cabang yang masih punya user aktif tidak bisa dinonaktifkan.');
     S.br.forEach(function (b) {
       var r = mk('div', 'row'), t = mk('div', 'tx'), nm = mk('b', '', b.name), pill = mk('span', 'pill ' + (b.is_active ? 'on' : 'off'), b.is_active ? 'Aktif' : 'Nonaktif');
-      t.appendChild(nm); t.appendChild(pill); if (b.branch_id === S.mine) t.appendChild(mk('span', 'pill cur2', 'Cabang aktif saya'));
+      t.appendChild(nm); t.appendChild(pill); t.appendChild(mk('span', 'pill dsp', b.dispatch_enabled ? 'Dispatch aktif' : 'Dispatch mati')); if (b.branch_id === S.mine) t.appendChild(mk('span', 'pill cur2', 'Cabang aktif saya'));
       t.appendChild(mk('small', '', b.branch_id + (b.order_prefix ? ' · awalan nota ' + b.order_prefix : ' · awalan nota bawaan') + (b.address ? ' · ' + b.address : '')));
-      r.appendChild(t);
+      var th = mk('span', 'thm'); var lg = S.lg[b.branch_id] || ''; if (lg) { var im = document.createElement('img'); im.src = lg; im.alt = ''; th.appendChild(im); } else th.textContent = (b.name || '?').replace(/^[^A-Za-z0-9]+/, '').charAt(0).toUpperCase() || '?';
+      r.appendChild(th); r.appendChild(t);
+      var sb = mk('button', '', 'Setelan'); sb.type = 'button'; sb.onclick = function () { openSet(b.branch_id); }; r.appendChild(sb);
       var e = mk('button', '', 'Ubah'); e.type = 'button'; e.onclick = function () { S.form = Object.assign(blank(), b); S.msg = ''; paint(); ov.scrollTop = 0; }; r.appendChild(e);
-      if (b.is_active && b.branch_id !== S.mine) { var u = mk('button', '', 'Pakai'); u.type = 'button'; u.onclick = function () { act('branch.switch', { branch_id: b.branch_id }, 'Cabang aktif: ' + b.name + '. Data baru masuk ke cabang ini.'); }; r.appendChild(u); }
+      if (b.is_active && b.branch_id !== S.mine) { var u = mk('button', '', 'Pakai'); u.type = 'button'; u.onclick = function () { if (DC.scopePick) { close(); DC.scopePick(b.branch_id); } else act('branch.switch', { branch_id: b.branch_id }, 'Cabang aktif: ' + b.name + '. Data baru masuk ke cabang ini.'); }; r.appendChild(u); }
       var tg = mk('button', '', b.is_active ? 'Nonaktifkan' : 'Aktifkan'); tg.type = 'button'; tg.onclick = function () { act('branch.save', { branch_id: b.branch_id, is_active: b.is_active ? 'false' : 'true' }, 'Status cabang diubah.'); }; r.appendChild(tg);
       c.appendChild(r);
     });
@@ -117,16 +129,94 @@ dcModule('BranchView', function () {
     if (!c.querySelector('.row')) c.appendChild(mk('div', 'mut', 'Belum ada user selain owner.'));
     return c;
   }
+
+  // ---------- Setelan satu cabang: logo, QRIS, WA, jam buka, catatan nota ----------
+  var SET_FIELDS = [['outlet_name', 'Nama outlet (tampil di nota)', 'text'], ['outlet_address', 'Alamat outlet', 'text'], ['wa_number', 'Nomor WhatsApp cabang', 'tel'],
+    ['open_hours', 'Jam buka', 'text'], ['receipt_footer', 'Catatan di bawah nota', 'text']];
+  function fileToData(file, maxSide, qr) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader(); fr.onerror = function () { rej(); };
+      fr.onload = function () {
+        var im = new Image(); im.onerror = function () { rej(); };
+        im.onload = function () {
+          var k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+          var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d');
+          if (qr) { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }
+          x.drawImage(im, 0, 0, w, h);
+          var d = c.toDataURL('image/png');
+          if (d.length > 420000) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); d = c.toDataURL('image/jpeg', qr ? 0.92 : 0.85); }
+          res(d);
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  async function openSet(id) {
+    S.set = { branch_id: id, loading: true, own: {}, eff: {}, logo: '', logo_own: false, qris: '', qris_own: false, msg: '', ok: true }; paint(); ov.scrollTop = 0;
+    var a = await call('branch.settings', { branch_id: id }, { quiet: true }), b = await call('branch.asset', { branch_id: id }, { quiet: true });
+    if (!a.ok) { if (fail(a, 'Gagal memuat setelan.')) return; S.set = null; paint(); return; }
+    var st = S.set; if (!st || st.branch_id !== id) return;
+    st.own = a.data.own || {}; st.eff = a.data.effective || {}; st.loading = false;
+    if (b.ok) { st.logo = b.data.logo || ''; st.logo_own = !!b.data.logo_own; st.qris = b.data.qris || ''; st.qris_own = !!b.data.qris_own; }
+    paint();
+  }
+  async function saveImg(kind, image) {
+    var st = S.set, r = await call('branch.assetSave', { kind: kind, branch_id: st.branch_id, image: image }, { quiet: true });
+    if (!r.ok) { st.msg = (r.error && r.error.message) || 'Gagal menyimpan gambar.'; st.ok = false; paint(); return; }
+    var b = await call('branch.asset', { branch_id: st.branch_id }, { quiet: true });
+    if (b.ok) { st.logo = b.data.logo || ''; st.logo_own = !!b.data.logo_own; st.qris = b.data.qris || ''; st.qris_own = !!b.data.qris_own; S.lg[st.branch_id] = st.logo_own ? st.logo : ''; }
+    st.msg = image ? (kind === 'logo' ? 'Logo tersimpan.' : 'QRIS tersimpan.') : (kind === 'logo' ? 'Logo dihapus.' : 'QRIS cabang dihapus; kembali memakai QRIS umum.'); st.ok = true;
+    if (DC.refreshBranches) DC.refreshBranches(); paint();
+  }
+  function imgBlock(c, kind, title, sub, src, own, maxSide, qr) {
+    c.appendChild(mk('label', '', title)); if (sub) c.appendChild(mk('div', 'sub', sub));
+    var box = mk('div', 'imgbox'), pv = mk('div', 'pv');
+    if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; pv.appendChild(im); } else pv.textContent = 'Belum ada';
+    var bt = mk('div', 'bt'), fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none';
+    var pick = mk('button', '', own ? 'Ganti gambar' : 'Pilih gambar'); pick.type = 'button'; pick.onclick = function () { fi.click(); };
+    fi.onchange = async function () {
+      var f = fi.files && fi.files[0]; if (!f) return;
+      try { var d = await fileToData(f, maxSide, qr); await saveImg(kind, d); } catch (e) { S.set.msg = 'Gambar tidak bisa dibaca. Coba file JPG atau PNG lain.'; S.set.ok = false; paint(); }
+    };
+    bt.appendChild(pick); bt.appendChild(fi);
+    if (own) { var del = mk('button', '', 'Hapus'); del.type = 'button'; del.onclick = function () { if (confirm('Hapus gambar ini dari cabang?')) saveImg(kind, ''); }; bt.appendChild(del); }
+    box.appendChild(pv); box.appendChild(bt); c.appendChild(box);
+  }
+  function setCard() {
+    var st = S.set, c = card('Setelan · ' + bname(st.branch_id), 'Isian yang dikosongkan memakai pengaturan umum. Perubahan hanya berlaku untuk cabang ini.');
+    if (st.loading) { c.appendChild(mk('div', 'mut', 'Memuat…')); return c; }
+    imgBlock(c, 'logo', 'Logo cabang', 'Tampil di bulatan nama cabang di bilah atas. Gambar dikecilkan otomatis.', st.logo_own ? st.logo : '', st.logo_own, 192, false);
+    imgBlock(c, 'qris', 'QRIS cabang', st.qris_own ? 'Dipakai untuk pembayaran QRIS di cabang ini.' : 'Belum ada QRIS khusus; cabang ini memakai QRIS umum dari Pengaturan.', st.qris_own ? st.qris : '', st.qris_own, 720, true);
+    var vals = {};
+    SET_FIELDS.forEach(function (f) {
+      c.appendChild(mk('label', '', f[1])); var i = document.createElement('input'); i.type = f[2] === 'tel' ? 'tel' : 'text';
+      i.value = st.own[f[0]] == null ? '' : st.own[f[0]]; i.placeholder = st.eff[f[0]] ? 'Umum: ' + st.eff[f[0]] : ''; vals[f[0]] = i; c.appendChild(i);
+    });
+    var ch = mk('div', 'chips'), sv = mk('button', 'sv', 'Simpan setelan'), bk = mk('button', '', 'Kembali'); sv.type = bk.type = 'button';
+    sv.onclick = async function () {
+      var v = {}; Object.keys(vals).forEach(function (k) { v[k] = vals[k].value.trim(); });
+      var r = await call('branch.settingsSave', { branch_id: st.branch_id, values: v }, { quiet: true });
+      if (!r.ok) { st.msg = (r.error && r.error.message) || 'Gagal menyimpan.'; st.ok = false; paint(); return; }
+      st.own = r.data.own || {}; st.eff = r.data.effective || {}; st.msg = 'Setelan cabang tersimpan.'; st.ok = true; paint();
+    };
+    bk.onclick = function () { S.set = null; S.msg = ''; paint(); ov.scrollTop = 0; };
+    ch.appendChild(sv); ch.appendChild(bk); c.appendChild(ch);
+    if (st.msg) c.appendChild(mk('div', 'msg ' + (st.ok ? 'ok' : 'er'), st.msg));
+    c.appendChild(mk('div', 'mut', 'Dispatch, chatbot, dan kunci API diatur lewat menu masing-masing. Wizard cabang baru menyusul.'));
+    return c;
+  }
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
     var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🏢 Kelola cabang'));
     var x = mk('button', '', 'Tutup'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
-    root.appendChild(mk('div', 'cur', 'Cabang aktif kamu: ' + bname(S.mine) + '. Data baru (pesanan, user) yang kamu buat masuk ke cabang ini; sebagai owner kamu tetap bisa melihat semua cabang.'));
+    root.appendChild(mk('div', 'cur', 'Cabang aktif kamu: ' + bname(S.mine) + '. Data baru (pesanan, user) yang kamu buat masuk ke cabang ini. Pilih cabang atau "Semua cabang" lewat tombol nama cabang di bilah atas.'));
     if (S.msg) root.appendChild(mk('div', 'msg ' + (S.msgOk ? 'ok' : 'er'), S.msg));
+    if (S.set) { root.appendChild(setCard()); ov.scrollTop = keep; return; }
     if (S.form) root.appendChild(formCard());
     else { var ch = mk('div', 'chips'), ad = mk('button', 'sv', '+ Tambah cabang'); ad.type = 'button'; ad.onclick = function () { S.form = blank(); S.msg = ''; paint(); }; ch.appendChild(ad); root.appendChild(ch); }
     root.appendChild(listCard()); root.appendChild(usersCard()); ov.scrollTop = keep;
   }
-  DC.openBranch = function () { root.innerHTML = '<p>Memuat…</p>'; ov.classList.add('on'); S.form = null; S.msg = ''; load(); };
+  DC.openBranch = function () { root.innerHTML = '<p>Memuat…</p>'; ov.classList.add('on'); S.form = null; S.set = null; S.msg = ''; load(); };
 });
 </script>

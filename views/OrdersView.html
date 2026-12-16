@@ -73,6 +73,7 @@
   .odrow > .sn { position:absolute; left:-12px; top:-11px; box-sizing:border-box; min-width:26px; padding:2px 8px; border-radius:99px; background:var(--brand2); color:#fff; font-size:12px; font-weight:800; text-align:center; box-shadow:0 2px 6px #0f4c4a55; }
   .odrow.oc-done > .sn { background:#1B7F4B; } .odrow.oc-late > .sn { background:#c0392b; } .odrow.oc-soon > .sn { background:#e8590c; }
   .chip-pt { display:inline-block; background:#daf7f3; color:#3fa090; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:800; margin-left:6px; }
+  .chip-br { display:inline-block; background:#eef3ff; color:#2d3f73; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:800; margin-left:6px; }
   .chip-late { display:inline-block; background:#c0392b; color:#fff; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:800; }
   .odrow:hover { background:#f9fefd; }
   .ctl { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
@@ -740,6 +741,7 @@ dcModule('OrdersView', function () {
       var head = mk('div', 'ohead');
       var codeEl = mk('strong', 'ocode', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')); head.appendChild(codeEl);
       if (o.is_partner) codeEl.appendChild(mk('span', 'chip-pt', '🏢 Partner'));
+      if (DC.scopeAll && DC.scopeAll() && o.branch_id && DC.bname) codeEl.appendChild(mk('span', 'chip-br', '🏬 ' + DC.bname(o.branch_id)));
       head.appendChild(mk('strong', 'oprice', rp(o.total) + (needWeigh(o) ? '*' : '')));
       row.appendChild(head);
       // pelanggan
