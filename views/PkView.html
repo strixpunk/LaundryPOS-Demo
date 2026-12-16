@@ -199,7 +199,7 @@ dcModule('PkView', function () {
 
     // pengguna
     var u = sec('Pengguna aktif'), ch = mk('div', 'chips');
-    [['owner', 'Owner'], ['manager', 'Manager'], ['admin', 'Admin/Kasir'], ['cs', 'CS'], ['kurir', 'Kurir'], ['developer', 'Developer']].forEach(function (x) {
+    [['owner', 'Owner'], ['manager', 'Manager'], ['admin', 'Admin/Kasir'], ['kurir', 'Kurir'], ['developer', 'Developer']].forEach(function (x) {
       if (!d.users[x[0]]) return; var sp = mk('span', '', x[1] + ' '); sp.appendChild(mk('b', '', d.users[x[0]])); ch.appendChild(sp); });
     u.appendChild(ch); root.appendChild(u);
 

@@ -79,7 +79,9 @@ dcModule('ScopeView', function () {
   }
   // warna aksen per cabang (otomatis, urut daftar cabang) supaya cabang aktif langsung terlihat
   var PAL = [['#0f6e66', '#e6f4f1'], ['#2459b8', '#e8effc'], ['#b4470a', '#fdeee4'], ['#6a3fc4', '#f0eafc'], ['#a3194f', '#fbe7ef'], ['#23753a', '#e6f4ea'], ['#8a6400', '#fbf2dc'], ['#0b6a7d', '#e2f3f6']];
+  function tint(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, bl = n & 255, m = function (v) { return Math.round(v + (255 - v) * 0.9).toString(16).padStart(2, '0'); }; return '#' + m(r) + m(g) + m(bl); }
   function colorOf(id) {
+    for (var q = 0; q < S.br.length; q++) if (S.br[q].branch_id === id && /^#[0-9a-fA-F]{6}$/.test(S.br[q].color || '')) return [S.br[q].color, tint(S.br[q].color)];
     // stabil untuk semua peran: dari angka di kode cabang (CB02 -> 2), selain itu dari jumlah kode huruf
     var m = String(id || '').match(/(\d+)\s*$/), i = m ? parseInt(m[1], 10) : 0;
     if (!m) for (var c = 0; c < String(id).length; c++) i += String(id).charCodeAt(c);

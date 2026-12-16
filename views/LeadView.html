@@ -86,7 +86,7 @@ dcModule('LeadView', function () {
       if (type !== 'area') i.type = 'text'; i.placeholder = ph || ''; i.value = f[key] || ''; i.oninput = function () { f[key] = i.value; }; c.appendChild(i); return i;
     }
     var g = mk('div', 'g2'), a = mk('div'), b = mk('div');
-    a.appendChild(mk('label', '', 'Nama (boleh kosong)')); var n = document.createElement('input'); n.value = f.customer_name; n.maxLength = 60; n.placeholder = 'Nama di WhatsApp'; n.oninput = function () { f.customer_name = n.value; }; a.appendChild(n);
+    a.appendChild(mk('label', '', 'Nama (boleh kosong)')); var n = document.createElement('input'); n.value = f.customer_name; n.maxLength = 60; n.placeholder = 'Nama pelanggan'; n.oninput = function () { f.customer_name = n.value; }; a.appendChild(n);
     b.appendChild(mk('label', '', 'Nomor WhatsApp')); var p = document.createElement('input'); p.value = f.phone; p.inputMode = 'tel'; p.placeholder = '08...'; p.oninput = function () { f.phone = p.value; }; b.appendChild(p);
     g.appendChild(a); g.appendChild(b); c.appendChild(g);
     var g2 = mk('div', 'g2'), d = mk('div'), e = mk('div');
@@ -171,7 +171,7 @@ dcModule('LeadView', function () {
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
     var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '💬 Chat masuk')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
-    root.appendChild(mk('div', 'note', 'Catat tiap chat WhatsApp yang masuk, termasuk yang hanya tanya-tanya, supaya kelihatan berapa chat dari tiap kampanye yang akhirnya jadi pesanan. Untuk saat ini dicatat manual oleh admin atau CS.'));
+    root.appendChild(mk('div', 'note', 'Catat tiap chat WhatsApp yang masuk, termasuk yang hanya tanya-tanya, supaya kelihatan berapa chat dari tiap kampanye yang akhirnya jadi pesanan. Untuk saat ini dicatat manual oleh admin.'));
     root.appendChild(formCard());
     var f = mk('div', 'card'); f.appendChild(mk('h3', '', 'Periode'));
     var g = mk('div', 'g2'), l1 = mk('div'), l2 = mk('div');

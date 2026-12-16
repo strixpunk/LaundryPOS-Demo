@@ -52,6 +52,7 @@
 #dcBr .imgbox .pv img{max-width:100%;max-height:100%;display:block}
 #dcBr .imgbox .bt{display:flex;gap:6px;flex-wrap:wrap}
 #dcBr .imgbox .bt button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;background:#e0efec;color:#56756e;font-size:13px}
+#dcBr .swat{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 4px}#dcBr .swat button{width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px #c9dcd8;padding:0}#dcBr .swat button.auto{width:auto;border-radius:19px;padding:0 14px;background:#e0efec;color:#56756e;font-size:13px;font-weight:700}#dcBr .swat button.on{box-shadow:0 0 0 3px #0f4c4a}
 #dcBr .pill.dsp{background:#eef3ff;color:#2d3f73}
 </style>
 <script>
@@ -215,16 +216,24 @@ dcModule('BranchView', function () {
     imgBlock(c, 'logo', 'Logo cabang', 'Tampil di bulatan nama cabang di bilah atas. Gambar dikecilkan otomatis.', st.logo_own ? st.logo : '', st.logo_own, 192, false);
     imgBlock(c, 'qris', 'QRIS cabang', st.qris_own ? 'Dipakai untuk pembayaran QRIS di cabang ini.' : 'Belum ada QRIS khusus; cabang ini memakai QRIS umum dari Pengaturan.', st.qris_own ? st.qris : '', st.qris_own, 720, true);
     var vals = {};
+    c.appendChild(mk('label', '', 'Warna cabang')); c.appendChild(mk('div', 'sub', 'Warna bilah atas saat cabang ini dipilih. Otomatis = warna bawaan dari kode cabang.'));
+    var cur = st.own.branch_color || '', sw = mk('div', 'swat'); st.colorVal = st.colorVal === undefined ? cur : st.colorVal;
+    var paintSw = function () { Array.prototype.forEach.call(sw.children, function (x) { x.classList.toggle('on', (x.dataset.c || '') === (st.colorVal || '')); }); };
+    [['', 'Otomatis'], ['#0f6e66', 'Hijau toska'], ['#2459b8', 'Biru'], ['#b4470a', 'Oranye'], ['#6a3fc4', 'Ungu'], ['#a3194f', 'Merah muda'], ['#23753a', 'Hijau'], ['#8a6400', 'Cokelat'], ['#0b6a7d', 'Biru laut']].forEach(function (o) {
+      var bt = mk('button', o[0] ? '' : 'auto', o[0] ? '' : 'Otomatis'); bt.type = 'button'; bt.dataset.c = o[0]; bt.title = o[1]; bt.setAttribute('aria-label', o[1]);
+      if (o[0]) bt.style.background = o[0]; bt.onclick = function () { st.colorVal = o[0]; paintSw(); }; sw.appendChild(bt);
+    });
+    c.appendChild(sw); paintSw();
     SET_FIELDS.forEach(function (f) {
       c.appendChild(mk('label', '', f[1])); var i = document.createElement('input'); i.type = f[2] === 'tel' ? 'tel' : 'text';
       i.value = st.own[f[0]] == null ? '' : st.own[f[0]]; i.placeholder = st.eff[f[0]] ? 'Umum: ' + st.eff[f[0]] : ''; vals[f[0]] = i; c.appendChild(i);
     });
     var ch = mk('div', 'chips'), sv = mk('button', 'sv', 'Simpan setelan'), bk = mk('button', '', 'Kembali'); sv.type = bk.type = 'button';
     sv.onclick = async function () {
-      var v = {}; Object.keys(vals).forEach(function (k) { v[k] = vals[k].value.trim(); });
+      var v = {}; Object.keys(vals).forEach(function (k) { v[k] = vals[k].value.trim(); }); v.branch_color = st.colorVal || '';
       var r = await call('branch.settingsSave', { branch_id: st.branch_id, values: v }, { quiet: true });
       if (!r.ok) { st.msg = (r.error && r.error.message) || 'Gagal menyimpan.'; st.ok = false; paint(); return; }
-      st.own = r.data.own || {}; st.eff = r.data.effective || {}; st.msg = 'Setelan cabang tersimpan.'; st.ok = true; paint();
+      st.own = r.data.own || {}; st.eff = r.data.effective || {}; st.colorVal = undefined; st.msg = 'Setelan cabang tersimpan.'; st.ok = true; if (DC.refreshBranches) DC.refreshBranches(); load(); paint();
     };
     bk.onclick = function () { S.set = null; S.msg = ''; paint(); ov.scrollTop = 0; };
     ch.appendChild(sv); ch.appendChild(bk); c.appendChild(ch);
