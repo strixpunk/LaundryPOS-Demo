@@ -1032,11 +1032,23 @@ dcModule('OrdersView', function () {
 
   // ===== Atur titik lokasi (tahap 2A): link Maps / koordinat / cari OpenStreetMap =====
   var SRCN = { link: 'dari link Maps', osm: 'dari pencarian OpenStreetMap', manual: 'diisi manual', saved: 'titik tersimpan pelanggan (cek bila pindah)', ai: 'dari AI', seed: 'titik contoh data demo' };
+  function loadLeafletOnce() {
+    if (window.L && window.L.map) return Promise.resolve(window.L);
+    if (window.__dcLeaflet) return window.__dcLeaflet;
+    window.__dcLeaflet = new Promise(function (res, rej) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+      var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      sc.onload = function () { res(window.L); }; sc.onerror = function () { window.__dcLeaflet = null; rej(new Error('leaflet')); };
+      document.head.appendChild(sc);
+    });
+    return window.__dcLeaflet;
+  }
+  function aiAvailable() { var f = document.getElementById('dcAiFab'); return !!f && !f.classList.contains('hidden'); }
   function askLoc(info) {
     return new Promise(function (resolve) {
       var ov = mk('div', 'rsnov'), bx = mk('div', 'bx'); ov.appendChild(bx); bx.style.maxHeight = '90vh'; bx.style.overflow = 'auto';
       var src = 'manual', label = '', link = '';
-      function end(v) { try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
+      function end(v) { try { if (MP && MP.map) MP.map.remove(); } catch (e) {} try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
       bx.appendChild(mk('h3', '', '📍 Titik lokasi · ' + (info.order_code || '')));
       if (info.location) bx.appendChild(mk('div', 'muted', 'Alamat: ' + info.location));
       bx.appendChild(mk('div', 'muted', 'Cara 1: tempel link Google Maps (atau koordinat), lalu tekan Baca.'));
@@ -1045,6 +1057,10 @@ dcModule('OrdersView', function () {
       bx.appendChild(mk('div', 'muted', 'Cara 2: cari dari alamat di OpenStreetMap (gratis, hasil perlu dicek).'));
       var sb = mk('button', 'ghost', '🔎 Cari dari alamat'); sb.type = 'button'; bx.appendChild(sb);
       var res = mk('div', 'locres'); bx.appendChild(res);
+      var ab = null;
+      if (aiAvailable() && info.location) { ab = mk('button', 'ghost', '✨ Cari dengan AI dari alamat'); ab.type = 'button'; bx.appendChild(ab); }
+      bx.appendChild(mk('div', 'muted', 'Cara 3: geser pin di peta, atau ketuk titik yang benar di peta.'));
+      var mapEl = mk('div', 'locmap'); mapEl.style.cssText = 'height:250px;border-radius:12px;overflow:hidden;isolation:isolate;margin:6px 0;background:#e6efed;display:flex;align-items:center;justify-content:center;color:#68807a;font-size:13px'; mapEl.textContent = 'Memuat peta…'; bx.appendChild(mapEl);
       bx.appendChild(mk('div', 'muted', 'Koordinat (lat, lng). Bisa diisi manual:'));
       var ci = document.createElement('input'); ci.className = 'li'; ci.placeholder = '-7.517, 110.593'; ci.inputMode = 'text'; bx.appendChild(ci);
       var ml = mk('a', 'wa', 'Lihat titik di Google Maps'); ml.target = '_blank'; ml.rel = 'noopener'; ml.style.display = 'none'; bx.appendChild(ml);
@@ -1055,17 +1071,24 @@ dcModule('OrdersView', function () {
       act.appendChild(ok); bx.appendChild(act);
       var RX = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
       function coords() { var m = RX.exec(ci.value); return m ? { lat: m[1], lng: m[2] } : null; }
-      function setCoord(la, ln, s2, lb) { ci.value = la + ', ' + ln; src = s2; label = lb || ''; er.textContent = ''; showMap(); }
+      var MP = { map: null, pin: null };
+      function setCoord(la, ln, s2, lb) { ci.value = la + ', ' + ln; src = s2; label = lb || ''; er.textContent = ''; showMap(); movePin(true); }
+      function movePin(pan) {
+        var c = coords(); if (!MP.map || !c) return; var ll = [Number(c.lat), Number(c.lng)];
+        if (!MP.pin) { MP.pin = window.L.marker(ll, { draggable: true }).addTo(MP.map); MP.pin.on('dragend', function () { var q = MP.pin.getLatLng(); setCoord(q.lat.toFixed(6), q.lng.toFixed(6), 'manual', ''); }); } else MP.pin.setLatLng(ll);
+        if (pan) MP.map.setView(ll, Math.max(MP.map.getZoom(), 16));
+      }
       function showMap() { var c = coords(); if (c) { ml.href = 'https://www.google.com/maps?q=' + c.lat + ',' + c.lng; ml.style.display = ''; } else ml.style.display = 'none'; }
       if (info.loc && info.loc.ok) setCoord(info.loc.lat, info.loc.lng, info.loc.src || 'manual', info.loc.label || '');
-      ci.oninput = function () { src = 'manual'; label = ''; showMap(); };
+      ci.oninput = function () { src = 'manual'; label = ''; showMap(); movePin(true); };
       rd.onclick = async function () {
         er.textContent = ''; var r = await call('geo.resolve', { link: li.value });
         if (!r.ok) { er.textContent = r.error.message; return; }
         if (r.data.ok) { link = /^https?:/.test(li.value.trim()) ? li.value.trim() : ''; setCoord(r.data.lat, r.data.lng, 'link', ''); } else er.textContent = r.data.hint || 'Titik tidak terbaca.';
       };
-      sb.onclick = async function () {
-        var q = (info.location || li.value || '').trim(); er.textContent = ''; res.textContent = '';
+      sb.onclick = function () { doSearch((info.location || li.value || '').trim()); };
+      async function doSearch(q) {
+        er.textContent = ''; res.textContent = '';
         if (q.length < 4) { er.textContent = 'Alamat terlalu pendek untuk dicari. Isi alamat pesanan dulu atau pakai link Maps.'; return; }
         sb.disabled = true; res.appendChild(mk('div', 'muted', 'Mencari…'));
         try {
@@ -1080,7 +1103,28 @@ dcModule('OrdersView', function () {
           if (arr.length) res.appendChild(mk('div', 'muted', 'Data peta © OpenStreetMap contributors. Cek lagi titiknya sebelum disimpan.'));
         } catch (e) { res.textContent = ''; er.textContent = 'Pencarian OpenStreetMap gagal. Cek internet, atau pakai link Google Maps.'; }
         sb.disabled = false;
+      }
+      if (ab) ab.onclick = async function () {
+        er.textContent = ''; res.textContent = ''; ab.disabled = true; var t0 = ab.textContent; ab.textContent = 'AI membaca alamat…';
+        var r = await call('ai.parse', { text: 'Alamat: ' + info.location, img: '', mime: 'image/jpeg', camps: [] });
+        ab.disabled = false; ab.textContent = t0;
+        if (!r.ok) { er.textContent = (r.error && r.error.message) || 'AI tidak bisa dipakai saat ini.'; return; }
+        var q = String((r.data && r.data.location) || '').trim();
+        if (q.length < 4) { er.textContent = 'AI belum menemukan alamat yang jelas. Coba cari manual atau geser pin di peta.'; return; }
+        await doSearch(q); res.insertBefore(mk('div', 'muted', 'AI membaca alamat: ' + q.slice(0, 120)), res.firstChild);
       };
+      loadLeafletOnce().then(function (L) {
+        if (!mapEl.isConnected) return; mapEl.textContent = ''; mapEl.style.display = ''; mapEl.style.alignItems = '';
+        MP.map = L.map(mapEl, { scrollWheelZoom: false, tap: false }).setView([-2.5, 118], 4);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(MP.map);
+        MP.map.on('click', function (ev) { setCoord(ev.latlng.lat.toFixed(6), ev.latlng.lng.toFixed(6), 'manual', ''); });
+        setTimeout(function () { MP.map.invalidateSize(); }, 80);
+        if (coords()) movePin(true);
+        else call('branch.settings', {}, { quiet: true }).then(function (b) {
+          var e = b && b.ok && b.data && b.data.effective || {}; var la = Number(e.outlet_lat), ln = Number(e.outlet_lng);
+          if (la && ln && !coords() && MP.map) MP.map.setView([la, ln], 13);
+        });
+      }).catch(function () { mapEl.textContent = 'Peta tidak bisa dimuat (cek internet). Koordinat tetap bisa diisi manual.'; });
       no.onclick = function () { end(false); };
       ok.onclick = async function () {
         var c = coords(); if (!c) { er.textContent = 'Koordinat belum ada atau formatnya salah. Contoh: -7.517, 110.593'; ci.focus(); return; }
