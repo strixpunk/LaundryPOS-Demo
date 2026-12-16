@@ -21,6 +21,11 @@
     .dsp-tabs button.act{background:#0f4c4a;color:#fff}
     .dsp-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.dsp-row select,.dsp-row input{flex:1 1 140px;min-width:0;margin:0}
     .dsp-row button{margin:0;flex:none;width:auto;padding:8px 14px}
+    .dsp-cust{margin:8px 0;padding:8px 10px;border-radius:12px;background:#f1f8f6;border:1px solid #d6e8e4}
+    .dsp-cust .dsp-row{margin-top:6px}.dsp-cust a{display:inline-block;padding:8px 14px;border-radius:12px;text-decoration:none;font-weight:700;font-size:14px;background:#e6f0ee;color:#0f4c4a}
+    .dsp-cust a.dsp-wa{background:#1f9d55;color:#fff}
+    .dsp-absent{margin:8px 0;padding:8px 10px;border-radius:12px;background:#fff5db;border:1px solid #f0cf7a;color:#7a5200;font-size:13.5px;line-height:1.45}
+    .dsp-card button.warn{background:#fff;color:#a52a24;border:1px solid #d9534f}
     .dsp-h{margin:16px 0 4px;font-size:15px}
     .dsp-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin:12px 0 6px;position:sticky;top:0;z-index:5;background:inherit;padding:4px 0}
     .dsp-main button{width:auto;min-width:0;margin:0;padding:9px 2px;font-size:13px;line-height:1.25;white-space:normal;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -129,7 +134,7 @@ dcModule('DispatchView', function () {
   function isOwner() { return state.user && state.user.role === 'owner'; }
   function isOA() { return state.user && (state.user.role === 'owner' || state.user.role === 'admin'); }
   var STL = { tersedia: 'Belum ada kurir', diambil: 'Diambil kurir', menuju_pelanggan: 'Menuju pelanggan', sampai: 'Di lokasi', dijemput: 'Barang dijemput', diterima_outlet: 'Selesai (di outlet)',
-    menuju_outlet: 'Menuju outlet', diambil_outlet: 'Barang dari outlet', menunggu_timbang: 'Di outlet, menunggu timbang', diterima_pelanggan: 'Selesai (diterima)', dibatalkan: 'Dibatalkan', gagal: 'Gagal' };
+    menuju_outlet: 'Menuju outlet', diambil_outlet: 'Barang dari outlet', menunggu_timbang: 'Di outlet, menunggu timbang', diterima_pelanggan: 'Selesai (diterima)', dibatalkan: 'Dibatalkan', gagal: 'Gagal', pelanggan_tidak_ada: 'Pelanggan tidak ada' };
   function mapHref(t) { var m = t.map_link || ''; if (/^https?:\/\//i.test(m)) return m; return t.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.address) : ''; }
   function waHref(t) { var d = String(t.whatsapp || '').replace(/\D/g, ''); if (!d) return ''; if (d.charAt(0) === '0') d = '62' + d.slice(1); return 'https://wa.me/' + d; }
   function link(txt, href) { var a = mk('a', '', txt); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
@@ -181,6 +186,45 @@ dcModule('DispatchView', function () {
     });
   }
 
+  // ===== Pelanggan tidak ada (tahap 103): alasan wajib + GPS wajib, foto boleh =====
+  function askAbsent(t) {
+    return new Promise(function (resolve) {
+      var ov = mk('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow:auto;padding:16px';
+      var box = mk('div', 'dsp-card'); box.style.cssText = 'max-width:520px;margin:0 auto;background:#fff'; ov.appendChild(box);
+      var gps = null, photo = '';
+      function end(v) { try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
+      box.appendChild(mk('div', 'ln', '🚪 Pelanggan tidak ada · ' + t.order_code));
+      box.appendChild(mk('div', 'ln mut', 'Sudah coba hubungi lewat WA atau telepon? Tulis alasannya. Admin akan diberi tahu dan menjadwalkan ulang.'));
+      var ta = mk('textarea'); ta.rows = 3; ta.maxLength = 200; ta.placeholder = 'Contoh: sudah ditelepon dan di-chat, tidak dijawab'; ta.style.cssText = 'width:100%;margin:8px 0'; box.appendChild(ta);
+      var gl = mk('div', 'ln mut', '📍 Mencari GPS…'); box.appendChild(gl);
+      var rg = mk('button', 'ghost', 'Coba GPS lagi'); rg.style.display = 'none'; box.appendChild(rg);
+      var pb = mk('button', 'ghost', '📷 Tambah foto (boleh)'); pb.style.cssText = 'display:block;width:100%;margin-top:8px'; box.appendChild(pb);
+      var ms = mk('div', 'ln'); ms.style.color = '#a52a24'; box.appendChild(ms);
+      var go = mk('button', '', 'Kirim laporan'); go.style.cssText = 'display:block;width:100%;margin-top:8px'; go.disabled = true; box.appendChild(go);
+      var cn = mk('button', 'ghost', 'Batal'); cn.style.cssText = 'display:block;width:100%;margin-top:8px'; box.appendChild(cn);
+      function findGps() {
+        gps = null; go.disabled = true; rg.style.display = 'none'; gl.textContent = '📍 Mencari GPS…';
+        if (!navigator.geolocation) { gl.textContent = '❌ HP ini tidak punya GPS. Laporan tidak bisa dikirim.'; rg.style.display = ''; return; }
+        navigator.geolocation.getCurrentPosition(function (g) {
+          gps = { lat: g.coords.latitude.toFixed(6), lng: g.coords.longitude.toFixed(6) };
+          gl.textContent = '✅ GPS didapat (akurasi sekitar ' + Math.round(g.coords.accuracy || 0) + ' m)'; go.disabled = false;
+        }, function () { gl.textContent = '❌ GPS belum aktif. Nyalakan lokasi (GPS) di HP dan izinkan akses lokasi, lalu tekan "Coba GPS lagi". GPS wajib.'; rg.style.display = ''; },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      }
+      rg.onclick = findGps;
+      pb.onclick = async function () { var ph = await takePhoto(); if (ph) { photo = ph.photo; pb.textContent = '📷 Foto terlampir (ketuk untuk ganti)'; } };
+      ta.oninput = function () { ms.textContent = ''; };
+      go.onclick = function () {
+        var rs = ta.value.trim();
+        if (rs.length < 5) { ms.textContent = 'Isi alasan dulu (minimal 5 huruf).'; return; }
+        if (!gps) { ms.textContent = 'GPS wajib aktif.'; return; }
+        end({ reason: rs, lat: gps.lat, lng: gps.lng, photo: photo });
+      };
+      cn.onclick = function () { end(null); };
+      document.body.appendChild(ov); findGps();
+    });
+  }
+
   var PM = { cash: 'Tunai', transfer: 'Transfer', qris: 'QRIS', split: 'Campuran' };
   function pmName(m) { return PM[m] || m || ''; }
   // ===== Pilih cara bayar saat serah ke pelanggan (tahap 102) =====
@@ -227,6 +271,7 @@ dcModule('DispatchView', function () {
     if (t.zone_name) hd.appendChild(mk('span', 'dsp-tag', t.zone_name));
     if (t.unclaimed_alert) hd.appendChild(mk('span', 'dsp-tag warn', 'Belum ada kurir!'));
     if (t.needs_reassignment) hd.appendChild(mk('span', 'dsp-tag warn', 'Perlu kurir baru'));
+    if (t.status === 'pelanggan_tidak_ada') hd.appendChild(mk('span', 'dsp-tag warn', 'Pelanggan tidak ada'));
     hd.appendChild(mk('span', 'dsp-fee', t.linked ? 'termasuk bayaran jemput' : rp(t.commission)));
     c.appendChild(hd);
     var dbn = Number(t.distance_bonus || 0), oth = Number(t.commission || 0) - dbn;
@@ -249,9 +294,19 @@ dcModule('DispatchView', function () {
       else c.appendChild(mk('div', 'ln mut', 'Harga muncul setelah ditimbang di outlet.'));
     }
     if (!opt.board && t.lock_reason) c.appendChild(mk('div', 'dsp-lock', '🔒 ' + t.lock_reason));
+    if (t.status === 'pelanggan_tidak_ada' && t.absent) {
+      var ab0 = mk('div', 'dsp-absent', '🚪 Pelanggan tidak ada: ' + t.absent.reason + ' · ' + hhmm(t.absent.at) + (t.attempts > 1 ? ' · percobaan ke-' + t.attempts : ''));
+      if (opt.board && t.absent.lat) { ab0.appendChild(document.createTextNode(' ')); ab0.appendChild(link('📍 Lokasi kurir saat lapor', 'https://www.google.com/maps?q=' + encodeURIComponent(t.absent.lat + ',' + t.absent.lng))); }
+      c.appendChild(ab0);
+    } else if (t.attempts > 0) c.appendChild(mk('div', 'ln mut', 'Sebelumnya gagal bertemu pelanggan: ' + t.attempts + 'x'));
+    if (!opt.board && t.whatsapp && waHref(t)) {
+      var cb = mk('div', 'dsp-cust'); cb.appendChild(mk('div', 'ln', '👤 ' + (t.customer_name || 'Pelanggan') + ' · ' + t.whatsapp));
+      var cr = mk('div', 'dsp-row'); var wa1 = link('💬 Chat pelanggan (WA)', waHref(t)); wa1.className = 'dsp-wa'; cr.appendChild(wa1);
+      var tl = link('📞 Telepon', 'tel:+' + waHref(t).replace('https://wa.me/', '')); tl.removeAttribute('target'); cr.appendChild(tl);
+      cb.appendChild(cr); c.appendChild(cb);
+    }
     var links = mk('div', 'ln');
     var mh = mapHref(t); if (mh) { links.appendChild(link('Buka peta', mh)); }
-    var wh = waHref(t); if (wh && !opt.board) { links.appendChild(document.createTextNode('  ·  ')); links.appendChild(link('WhatsApp pelanggan', wh)); }
     if (links.childNodes.length) c.appendChild(links);
     return c;
   }
@@ -345,6 +400,7 @@ dcModule('DispatchView', function () {
       d.mine.forEach(function (t) {
         var c = taskCard(t);
         c.appendChild(mk('div', 'ln', 'Status: ' + (STL[t.status] || t.status)));
+        if (t.status === 'pelanggan_tidak_ada') c.appendChild(mk('div', 'dsp-lock', '⏳ Menunggu admin menjadwalkan ulang. Kamu akan dapat notifikasi. Hubungi pelanggan lagi lewat tombol WA di atas bila perlu.'));
         if (t.next) {
           var b = mk('button', '', t.next_label);
           if (t.lock_reason) b.disabled = true;
@@ -364,9 +420,17 @@ dcModule('DispatchView', function () {
           };
           c.appendChild(b);
         }
+        if (t.can_absent) {
+          var ab = mk('button', 'warn', '🚪 Pelanggan tidak ada');
+          ab.onclick = async function () {
+            var a = await askAbsent(t); if (!a) return;
+            kurAct(ab, 'courier.absent', { type: t.type, task_id: t.task_id, reason: a.reason, lat: a.lat, lng: a.lng, photo: a.photo || '' });
+          };
+          c.appendChild(ab);
+        }
         var rl = mk('div', 'dsp-row'); var ri = mk('input'); ri.placeholder = 'Alasan melepas tugas'; ri.maxLength = 120; var rb = mk('button', 'ghost', 'Lepas tugas');
         rb.onclick = function () { kurAct(rb, 'courier.release', { type: t.type, task_id: t.task_id, reason: ri.value }); };
-        rl.appendChild(ri); rl.appendChild(rb); c.appendChild(rl);
+        rl.appendChild(ri); rl.appendChild(rb); if (!(t.type === 'delivery' && t.status === 'pelanggan_tidak_ada')) c.appendChild(rl);
         L.appendChild(c);
       });
       if (d.done.length) {
@@ -501,7 +565,31 @@ dcModule('DispatchView', function () {
         busy(b, true); var r = await call('dispatch.assign', { type: t.type, task_id: t.task_id, courier_id: sel.value, reason: rs.value }); busy(b, false);
         if (!r.ok) { handleErr(r, 'dMsg'); return; } D.data = r.data; dspPaint();
       };
-      row.appendChild(sel); row.appendChild(rs); row.appendChild(b); c.appendChild(row); T.appendChild(c);
+      row.appendChild(sel); row.appendChild(rs); row.appendChild(b); c.appendChild(row);
+      if (t.status === 'pelanggan_tidak_ada') {
+        var rr = mk('div', 'dsp-row'), di = mk('input'), rn = mk('input'), rb2 = mk('button', '', '📅 Jadwal ulang');
+        di.type = 'datetime-local'; di.style.flex = '1 1 100%'; var d0 = new Date(Date.now() + 3600e3); d0.setMinutes(0, 0, 0); di.value = new Date(d0.getTime() - d0.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        rn.placeholder = 'Catatan (opsional)'; rn.maxLength = 120;
+        rb2.onclick = async function () {
+          if (!di.value) { $('dMsg').textContent = 'Pilih tanggal dan jam baru.'; return; }
+          var iso = new Date(di.value).toISOString().replace(/\.\d+Z$/, 'Z');
+          busy(rb2, true); var r2 = await call('dispatch.reschedule', { type: t.type, task_id: t.task_id, at: iso, note: rn.value }); busy(rb2, false);
+          if (!r2.ok) { handleErr(r2, 'dMsg'); return; } D.data = r2.data; dspPaint();
+        };
+        rr.appendChild(di); rr.appendChild(rn); rr.appendChild(rb2); c.appendChild(rr);
+      }
+      if (t.courier_id) {
+        var cr2 = mk('div', 'dsp-row'), ci = mk('input'), cb2 = mk('button', 'warn', 'Batalkan tugas');
+        ci.placeholder = 'Alasan batalkan tugas (wajib)'; ci.maxLength = 200;
+        cb2.onclick = async function () {
+          if (ci.value.trim().length < 5) { $('dMsg').textContent = 'Isi alasan membatalkan tugas (minimal 5 huruf).'; return; }
+          if (!confirm('Batalkan tugas ini dan kembalikan ke antrean dispatcher?')) return;
+          busy(cb2, true); var r3 = await call('dispatch.cancel', { type: t.type, task_id: t.task_id, reason: ci.value }); busy(cb2, false);
+          if (!r3.ok) { handleErr(r3, 'dMsg'); return; } D.data = r3.data; dspPaint();
+        };
+        cr2.appendChild(ci); cr2.appendChild(cb2); c.appendChild(cr2);
+      }
+      T.appendChild(c);
     });
     if (done.length) { T.appendChild(mk('div', 'muted', 'Selesai 36 jam terakhir: ' + done.length + ' tugas'));
       done.slice(0, 20).forEach(function (t) { var c = mk('div', 'dsp-card'); c.appendChild(mk('div', 'ln', (t.type === 'pickup' ? 'Jemput ' : 'Antar ') + t.order_code + ' · ' + (t.courier_name || '-') + ' · ' + rp(t.commission))); c.appendChild(mk('div', 'ln mut', (STL[t.status] || t.status) + ' · ' + hhmm(t.completed_at))); T.appendChild(c); }); }
