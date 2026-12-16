@@ -81,7 +81,7 @@ dcModule('BotView', function () {
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
     var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🤖 Chatbot WhatsApp'));
-    var x = mk('button', '', 'Tutup'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
+    var x = mk('button', '', '‹ Kembali'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
     root.appendChild(mk('div', 'note', 'Ini KERANGKA. Isi bot bisa diatur di sini, tapi bot belum tersambung ke WhatsApp (Meta) maupun ke AI, jadi belum membalas siapa pun. Penyambungan dilakukan bila demo ini dibeli.'));
     if (!S.cfg) { root.appendChild(mk('p', '', S.msg || 'Memuat…')); ov.scrollTop = keep; return; }
     var c0 = card('Status bot', 'Selama belum disambungkan, saklar ini hanya mencatat pilihan.');

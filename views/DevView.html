@@ -85,7 +85,7 @@ dcModule('DevView', function () {
   }
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
-    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🧰 Developer Options')); var cb = mk('button', '', 'Tutup'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🧰 Developer Options')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
     root.appendChild(mk('div', 'note', 'Khusus Owner. Mengubah nilai di sini langsung berlaku di seluruh aplikasi. Semua perubahan tercatat di Log Aktivitas. Bila ragu, jangan ubah — tiap setting punya tombol "kembalikan bawaan".'));
     var s = mk('input', 'q'); s.placeholder = '🔎 Cari setting (mis. telat, wajah, kurir)…'; s.value = q; root.appendChild(s);
     var list = mk('div'); root.appendChild(list);

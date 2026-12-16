@@ -88,16 +88,16 @@ dcModule('ScopeView', function () {
   function paint() {
     placeChip();
     var pk = document.getElementById('dcPkOv'), onPk = !!(pk && pk.classList.contains('on'));
-    var vis = !!state.user && S.loaded && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden') && !onPk;
+    var vis = !!state.user && S.loaded && $('v-login').classList.contains('hidden') && $('loading').classList.contains('hidden');
     chip.classList.toggle('hidden', !vis); document.body.classList.toggle('dc-chip', vis);
     var bar = document.querySelector('.brand');
     if (!vis) { if (bar) { bar.style.removeProperty('--dcbrc'); bar.style.removeProperty('--dcbrl'); } return; }
-    var all = isOwner() && S.scope === 'ALL', id = showing();
+    var all = onPk || (isOwner() && S.scope === 'ALL'), id = showing();
     if (bar) { var col = all ? ['#3d5a55', '#f2f6f5'] : colorOf(id); bar.style.setProperty('--dcbrc', col[0]); bar.style.setProperty('--dcbrl', col[1]); }
     chip.textContent = '';
     var lg = mk('span', 'lg'); if (all) lg.textContent = '🏬'; else { var n = logoNode('lg', id); lg = n; }
     chip.appendChild(lg); chip.appendChild(mk('span', 'nm', all ? 'Semua cabang' : bname(id)));
-    var pick = canPick(); chip.classList.toggle('st', !pick);
+    var pick = !onPk && canPick(); chip.classList.toggle('st', !pick);
     chip.appendChild(mk('span', 'sp'));
     if (pick) chip.appendChild(mk('span', 'cr', '▼'));
     chip.title = all ? 'Menampilkan semua cabang' : bname(id);
@@ -175,7 +175,7 @@ dcModule('ScopeView', function () {
     if (DC.toast) DC.toast(id === 'ALL' ? 'Menampilkan semua cabang' : 'Cabang: ' + bname(id));
     if (after) after(); else if (typeof goHome === 'function') goHome();
   }
-  chip.onclick = function () { if (canPick()) openSheet(); };
+  chip.onclick = function () { var pk = document.getElementById('dcPkOv'); if (pk && pk.classList.contains('on')) return; if (canPick()) openSheet(); };
   ov.onclick = closeSheet;
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 

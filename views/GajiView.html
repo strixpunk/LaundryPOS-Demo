@@ -203,7 +203,7 @@ dcModule('GajiView', function () {
   var TABS = [['rekap', '📊 Rekap', tabRekap], ['pokok', '👤 Gaji pokok', tabPokok], ['bonus', '🛵 Bonus dispatch', tabBonus], ['pot', '✂️ Potongan', tabPotongan], ['lembur', '⏰ Lembur', tabLembur]];
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
-    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '💰 Gaji')); var cb = mk('button', '', 'Tutup'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '💰 Gaji')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
     var tb = mk('div', 'tabs'); TABS.forEach(function (t) { var b = mk('button', G.tab === t[0] ? 'act' : '', t[1]); b.type = 'button'; b.onclick = function () { G.tab = t[0]; paint(); ov.scrollTop = 0; }; tb.appendChild(b); }); root.appendChild(tb);
     var H = mk('div'); root.appendChild(H);
     var cur = TABS.filter(function (t) { return t[0] === G.tab; })[0]; cur[2](H);

@@ -132,7 +132,7 @@ dcModule('CampView', function () {
 
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
-    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '📣 Kampanye iklan')); var cb = mk('button', '', 'Tutup'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '📣 Kampanye iklan')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
     root.appendChild(mk('div', 'note', 'Pesanan dihitung per kampanye dari kolom "Kampanye iklan" di form pesanan. Kolom itu terisi otomatis kalau chat yang ditempel ke ✨ AI memuat emoji kampanye. Pesanan yang dibatalkan tidak dihitung. Jumlah klik iklan tetap dilihat di Google Ads; di sini yang terlihat jumlah nota dan omzetnya. Hasilnya perkiraan, bukan 100% presisi: pelanggan yang menghapus emoji atau memesan dari kontak lama tidak bertanda.'));
     root.appendChild(mk('div', 'sc', '📍 Laporan untuk: ' + scopeName()));
     var f = mk('div', 'card'); f.appendChild(mk('h3', '', 'Periode'));

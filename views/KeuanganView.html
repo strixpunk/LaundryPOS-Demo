@@ -287,7 +287,7 @@ dcModule('KeuanganView', function () {
 
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
-    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', canReport() ? '💹 Keuangan' : '💸 Pengeluaran')); var cb = mk('button', '', 'Tutup'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', canReport() ? '💹 Keuangan' : '💸 Pengeluaran')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
     var tabs = [];
     if (canReport()) tabs.push(['ringkas', '📊 Ringkasan', tabRingkas]);
     tabs.push(['exp', '🧾 Pengeluaran', tabExp]);

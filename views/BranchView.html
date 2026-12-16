@@ -319,7 +319,7 @@ dcModule('BranchView', function () {
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
     var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '🏢 Kelola cabang'));
-    var x = mk('button', '', 'Tutup'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
+    var x = mk('button', '', '‹ Kembali'); x.type = 'button'; x.onclick = close; hd.appendChild(x); root.appendChild(hd);
     root.appendChild(mk('div', 'cur', 'Cabang aktif kamu: ' + bname(S.mine) + '. Data baru (pesanan, user) yang kamu buat masuk ke cabang ini. Pilih cabang atau "Semua cabang" lewat tombol nama cabang di bilah atas.'));
     if (S.msg) root.appendChild(mk('div', 'msg ' + (S.msgOk ? 'ok' : 'er'), S.msg));
     if (S.wz) { root.appendChild(wizCard()); ov.scrollTop = keep; return; }

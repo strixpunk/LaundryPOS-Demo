@@ -170,7 +170,7 @@ dcModule('LeadView', function () {
 
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
-    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '💬 Chat masuk')); var cb = mk('button', '', 'Tutup'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
+    var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '💬 Chat masuk')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
     root.appendChild(mk('div', 'note', 'Catat tiap chat WhatsApp yang masuk, termasuk yang hanya tanya-tanya, supaya kelihatan berapa chat dari tiap kampanye yang akhirnya jadi pesanan. Untuk saat ini dicatat manual oleh admin atau CS.'));
     root.appendChild(formCard());
     var f = mk('div', 'card'); f.appendChild(mk('h3', '', 'Periode'));

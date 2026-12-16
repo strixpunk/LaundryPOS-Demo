@@ -97,7 +97,7 @@ dcModule('NavView', function () {
       if (ab) kl.push(['🕘', 'Absen', function () { DC.openAbsen(); }, info.attBadge || (info.attTodo ? '!' : 0)]);
       grp('Pekerjaan', kl);
     } else {
-      if (DC.openPk && DC.realRole && DC.realRole() === 'developer') grp('Developer', [['🧰', 'Pusat Kontrol', function () { DC.openPk(); }]]);
+      if (DC.openPk && DC.realRole && DC.realRole() === 'developer') grp('Developer', [['🧰', 'Pusat Kontrol', function () { DC.openPk(); }], ['🗑️', 'Hapus cabang', function () { DC.openBranchDelete(); }, 0, 'danger']]);
       var op = [];
       if (DC.canSee && DC.canSee()) op.push(['🧺', 'Pesanan', function () { DC.openOrders(); }]);
       if (DC.openCust) op.push(['👥', 'Pelanggan', function () { DC.openCust(); }]);
@@ -166,7 +166,90 @@ dcModule('NavView', function () {
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', place);
   var _show = window.show;
-  window.show = show = function (id) { _show(id); close(); paintHam(); };
+  window.show = show = function (id) { _show(id); close(); paintHam(); closePages(); };
+
+  // ---------- halaman penuh (Keuangan, Gaji, Chatbot, Kampanye, Chat masuk, Cabang, Developer Options, Pusat Kontrol) ----------
+  // Bilah atas (☰ menu, chip cabang, lonceng) tetap terlihat di atasnya; hanya satu halaman terbuka sekaligus.
+  var PAGES = ['dcKeOv', 'dcGjOv', 'dcBtOv', 'dcCpOv', 'dcLdOv', 'dcBrOv', 'dcDevOv', 'dcPkOv'], PG = { t: {} };
+  var pcss = document.createElement('style');
+  pcss.textContent = 'html.dc-pg,html.dc-pg body{overflow:hidden}'
+    + '#dcKeOv,#dcGjOv,#dcBtOv,#dcCpOv,#dcLdOv,#dcBrOv,#dcDevOv{border-radius:18px 18px 0 0}'
+    + '#dcKe>.hd,#dcGj>.hd,#dcBt>.hd,#dcCp>.hd,#dcLd>.hd,#dcBr>.hd,#dcDev>.hd{flex-direction:row-reverse;justify-content:flex-end}'
+    + '#dcKe>.hd h2,#dcGj>.hd h2,#dcBt>.hd h2,#dcCp>.hd h2,#dcLd>.hd h2,#dcBr>.hd h2,#dcDev>.hd h2{flex:1}'
+    + '#dcNav button.it.danger{background:#fdecea;color:#a52a24}';
+  document.head.appendChild(pcss);
+  function pageTop() {
+    var y = 0; ['.brand', '#dcHam'].forEach(function (q) { var e = document.querySelector(q); if (e && e.getBoundingClientRect().height) y = Math.max(y, Math.round(e.getBoundingClientRect().bottom)); });
+    return y ? y + 6 : 0;
+  }
+  function onPages() { return PAGES.map(function (id) { return document.getElementById(id); }).filter(function (e) { return e && e.classList.contains('on'); }); }
+  function placePages() {
+    var on = onPages(); document.documentElement.classList.toggle('dc-pg', on.length > 0);
+    if (!on.length) return;
+    var t = pageTop(); on.forEach(function (e) { e.style.top = t + 'px'; });
+  }
+  function closePages(keep) {
+    var now = Date.now();
+    onPages().forEach(function (e) { if (e.id !== keep && now - (PG.t[e.id] || 0) > 400) { e.classList.remove('on'); } });
+    placePages();
+  }
+  DC.closePages = closePages;
+  var mo = new MutationObserver(function (list) {
+    var opened = null;
+    list.forEach(function (m) { var e = m.target; if (PAGES.indexOf(e.id) >= 0 && e.classList.contains('on') && !(m.oldValue || '').split(' ').includes('on')) opened = e; });
+    if (opened) {
+      PG.t[opened.id] = Date.now();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      PAGES.forEach(function (id) { var e = document.getElementById(id); if (e && e !== opened && e.classList.contains('on')) e.classList.remove('on'); });
+      close();
+    }
+    placePages(); setTimeout(placePages, 250); if (DC.scopePaint) DC.scopePaint();
+  });
+  function watch() { PAGES.forEach(function (id) { var e = document.getElementById(id); if (e && !e.__dcw) { e.__dcw = 1; mo.observe(e, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }); } }); }
+  watch(); setTimeout(watch, 500); setTimeout(watch, 2000);
+  window.addEventListener('resize', placePages);
+
+  // ---------- Hapus cabang (khusus Developer, wajib password) ----------
+  var hcOv = mk('div'), hc = mk('div'); hcOv.id = 'dcHcOv'; hc.id = 'dcHc'; document.body.appendChild(hcOv); document.body.appendChild(hc);
+  var hcss = document.createElement('style');
+  hcss.textContent = '#dcHcOv{position:fixed;inset:0;background:rgba(24,50,45,.45);z-index:340;display:none}#dcHcOv.on{display:block}'
+    + '#dcHc{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:20px;box-shadow:0 20px 60px rgba(24,50,45,.4);z-index:341;padding:18px;display:none}#dcHc.on{display:block}'
+    + '#dcHc h3{margin:0 0 6px;color:#a52a24;font-size:18px}#dcHc .w{background:#fdecea;color:#7a1f1a;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin:8px 0}'
+    + '#dcHc label{display:block;font-weight:700;font-size:13px;color:#4d6862;margin:12px 0 4px}#dcHc select,#dcHc input{width:100%;box-sizing:border-box}'
+    + '#dcHc .row{display:flex;gap:8px;margin-top:14px}#dcHc .row button{flex:1;margin:0}#dcHc button.red{background:#c0392b;color:#fff;box-shadow:none}#dcHc button.red:disabled{opacity:.5}'
+    + '#dcHc .ms{font-size:13.5px;min-height:18px;margin-top:10px;color:#a52a24}';
+  document.head.appendChild(hcss);
+  function hcClose() { hc.classList.remove('on'); hcOv.classList.remove('on'); hc.textContent = ''; }
+  hcOv.onclick = hcClose;
+  DC.openBranchDelete = async function () {
+    hc.textContent = ''; hc.appendChild(mk('h3', '', '🗑️ Hapus cabang')); hc.appendChild(mk('p', 'muted', 'Memuat daftar cabang…'));
+    hc.classList.add('on'); hcOv.classList.add('on');
+    var r = await call('branch.list', {}, { quiet: true });
+    hc.textContent = ''; hc.appendChild(mk('h3', '', '🗑️ Hapus cabang'));
+    hc.appendChild(mk('div', 'w', '⚠️ Penghapusan PERMANEN dan tidak bisa dibatalkan. Hanya cabang tanpa transaksi (pesanan, pembayaran, tugas kurir, chat masuk, pengeluaran, absensi) dan tanpa user yang bisa dihapus. Pelanggannya dipindah ke cabang utama; setelan, zona, logo, dan QRIS cabang itu ikut terhapus. Cabang yang sudah dipakai cukup dinonaktifkan.'));
+    var list = (r && r.ok && r.data && r.data.branches) || [], main = (r && r.ok && r.data && r.data.default_branch) || '';
+    hc.appendChild(mk('label', '', 'Cabang yang dihapus'));
+    var sel = mk('select'); var o0 = mk('option', '', '— pilih cabang —'); o0.value = ''; sel.appendChild(o0);
+    list.forEach(function (b) { var o = mk('option', '', b.name + ' (' + b.branch_id + ')' + (b.is_active ? '' : ' · nonaktif')); o.value = b.branch_id; sel.appendChild(o); });
+    hc.appendChild(sel);
+    hc.appendChild(mk('label', '', 'Password Developer'));
+    var pw = mk('input'); pw.type = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = 'Ketik password akun Developer'; hc.appendChild(pw);
+    var ms = mk('div', 'ms'); var row = mk('div', 'row');
+    var cb = mk('button', 'ghost', 'Batal'); cb.type = 'button'; cb.onclick = hcClose;
+    var go = mk('button', 'red', 'Hapus permanen'); go.type = 'button';
+    go.onclick = async function () {
+      ms.textContent = '';
+      if (!sel.value) { ms.textContent = 'Pilih cabang dulu.'; return; }
+      if (!pw.value) { ms.textContent = 'Ketik password Developer.'; return; }
+      var nm = sel.options[sel.selectedIndex].textContent;
+      if (!confirm('Yakin hapus PERMANEN cabang ' + nm + '? Tindakan ini tidak bisa dibatalkan.')) return;
+      busy(go, true); var x = await call('branch.delete', { branch_id: sel.value, password: pw.value }, { quiet: true }); busy(go, false); pw.value = '';
+      if (!x.ok) { ms.textContent = (x.error && x.error.message) || 'Gagal menghapus cabang.'; return; }
+      hcClose(); if (DC.refreshBranches) DC.refreshBranches(); if (DC.toast) DC.toast('Cabang ' + x.data.name + ' dihapus.'); else alert('Cabang ' + x.data.name + ' dihapus.');
+      var pk = document.getElementById('dcPkOv'); if (pk && pk.classList.contains('on') && DC.openPk) DC.openPk();
+    };
+    row.appendChild(cb); row.appendChild(go); hc.appendChild(row); hc.appendChild(ms);
+  };
   paintHam();
 
   // ---------- Bantuan: panduan PDF per peran (isi diambil dari server sesuai peran) ----------
