@@ -13,7 +13,9 @@
     .dsp-bill{margin:6px 0;padding:6px 10px;border-radius:10px;background:#FFF6E0;color:#7a5600;font-size:14px;font-weight:600}.dsp-bill.ok{background:#DDF3E6;color:#17683f}
     .dsp-card .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
     .dsp-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#e9f5f3;color:#0f4c4a}
-    .dsp-tag.pick{background:#E0ECFF;color:#1d4f9c}.dsp-tag.del{background:#DDF3E6;color:#17683f}.dsp-tag.exp{background:#FFE3D1;color:#a8460f}.dsp-tag.warn{background:#fde2e0;color:#a52a24}
+    .dsp-tag.pick{background:#E0ECFF;color:#1d4f9c}.dsp-tag.del{background:#DDF3E6;color:#17683f}.dsp-tag.exp{background:#FFE3D1;color:#a8460f}.dsp-tag.warn{background:#fde2e0;color:#a52a24}.dsp-tag.auto{background:#e7e0ff;color:#4b2fa0}.dsp-tag.bonus{background:#fff0c2;color:#7a5200}
+    .dsp-brand{font-size:24px;font-weight:800;line-height:1.2;margin:2px 0 8px;color:#0f4c4a}.dsp-brand small{display:block;font-size:12px;font-weight:600;color:#68807a}
+    .dsp-sm td.nm,.dsp-sm th.nm{text-align:left}.dsp-warnbox{margin:8px 0;padding:8px 10px;border-radius:12px;background:#fff5db;border:1px solid #f0cf7a;color:#7a5200;font-size:13.5px;line-height:1.45}
     .dsp-fee{margin-left:auto;font-weight:800;color:#17683f}
     .dsp-card .ln{margin:3px 0;font-size:14px;word-break:break-word}.dsp-card .mut{color:#68807a;font-size:13px}
     .dsp-card a{color:#0f4c4a;font-weight:600}
@@ -92,6 +94,7 @@
 
   <div id="v-dsp" class="card hidden">
     <h2>Dispatch Kurir</h2>
+    <div id="dBr" class="dsp-brand hidden"></div>
     <div id="dOwnerSw"></div>
     <div id="dOff" class="info hidden">Sistem dispatch sedang OFF. Pesanan antar-jemput ditangani manual seperti biasa dan kurir tidak melihat daftar tugas.</div>
     <div id="dBody" class="hidden">
@@ -103,6 +106,10 @@
       <div id="dsKurir" class="dsec hidden">
         <div class="dsp-intro">Daftar kurir: zona prioritas, status siap/offline, dan (khusus Owner) gaji pokok.</div>
         <div id="dCouriers"></div>
+      </div>
+      <div id="dsCerdas" class="dsec hidden">
+        <div class="dsp-intro">Dispatch cerdas: tugas ditawarkan bergiliran ke kurir yang bebannya paling ringan, naik tahap otomatis bila tidak diambil, dan kurir yang tidak dapat tugas dicatat. Semua angka berlaku per cabang.</div>
+        <div id="dSmart"></div>
       </div>
       <div id="dOwnerOnly" class="hidden">
         <div id="dsGaji" class="dsec hidden">
@@ -268,15 +275,18 @@ dcModule('DispatchView', function () {
     var hd = mk('div', 'hd');
     if (t.brand_multi && t.brand_name) { var bt = mk('span', 'dsp-tag', t.brand_name); if (t.brand_color) { bt.style.background = t.brand_color; bt.style.color = '#fff'; } hd.appendChild(bt); }
     hd.appendChild(mk('span', 'dsp-tag ' + (t.type === 'pickup' ? 'pick' : 'del'), t.type === 'pickup' ? 'JEMPUT' : (t.linked ? 'ANTAR BALIK' : 'ANTAR')));
-    if (t.express) hd.appendChild(mk('span', 'dsp-tag exp', 'EXPRESS'));
+    if (t.tier === 'x2' || t.tier === 'x3') hd.appendChild(mk('span', 'dsp-tag exp', 'EXPRESS ' + t.tier.charAt(1) + ' JAM'));
+    else if (t.express) hd.appendChild(mk('span', 'dsp-tag exp', 'EXPRESS'));
+    if (Number(t.urgent_bonus) > 0) hd.appendChild(mk('span', 'dsp-tag bonus', 'BONUS MENDESAK +' + rp(t.urgent_bonus)));
+    if (t.auto_assigned) hd.appendChild(mk('span', 'dsp-tag auto', 'DITUGASKAN OTOMATIS'));
     if (t.zone_name) hd.appendChild(mk('span', 'dsp-tag', t.zone_name));
     if (t.unclaimed_alert) hd.appendChild(mk('span', 'dsp-tag warn', 'Belum ada kurir!'));
     if (t.needs_reassignment) hd.appendChild(mk('span', 'dsp-tag warn', 'Perlu kurir baru'));
     if (t.status === 'pelanggan_tidak_ada') hd.appendChild(mk('span', 'dsp-tag warn', 'Pelanggan tidak ada'));
     hd.appendChild(mk('span', 'dsp-fee', t.linked ? 'termasuk bayaran jemput' : rp(t.commission)));
     c.appendChild(hd);
-    var dbn = Number(t.distance_bonus || 0), oth = Number(t.commission || 0) - dbn;
-    if (dbn > 0 || oth > 0) c.appendChild(mk('div', 'ln mut', 'Rincian bayaran: ' + [dbn > 0 ? 'bonus jarak ' + rp(dbn) : '', oth > 0 ? (t.express ? 'express/komisi ' : 'komisi ') + rp(oth) : ''].filter(Boolean).join(' + ')));
+    var dbn = Number(t.distance_bonus || 0), ubn = Number(t.urgent_bonus || 0), oth = Number(t.commission || 0) - dbn - ubn;
+    if (dbn > 0 || oth > 0 || ubn > 0) c.appendChild(mk('div', 'ln mut', 'Rincian bayaran: ' + [dbn > 0 ? 'bonus jarak ' + rp(dbn) : '', oth > 0 ? (t.express ? 'express/komisi ' : 'komisi ') + rp(oth) : '', ubn > 0 ? 'bonus mendesak ' + rp(ubn) : ''].filter(Boolean).join(' + ')));
     c.appendChild(mk('div', 'ln', t.order_code + ' · ' + (t.customer_name || '-')));
     if (t.brand_multi && t.brand_outlet) c.appendChild(mk('div', 'ln mut', '🏪 Outlet: ' + t.brand_outlet + ' (' + (t.brand_name || '') + ')'));
     if (t.address) c.appendChild(mk('div', 'ln', '📍 ' + t.address));
@@ -285,6 +295,10 @@ dcModule('DispatchView', function () {
     if (t.order_notes) c.appendChild(mk('div', 'ln mut', 'Catatan: ' + t.order_notes));
     if (opt.board) {
       c.appendChild(mk('div', 'ln mut', 'Status: ' + (STL[t.status] || t.status) + (t.courier_name ? ' · ' + t.courier_name : '')));
+      if (!t.courier_id && t.status === 'tersedia' && t.esc_stage !== undefined) {
+        var stx = Number(t.esc_stage) >= 2 ? '⚠️ Peringatan sudah dikirim; sebentar lagi ditugaskan otomatis ke kurir paling longgar.' : (Number(t.esc_stage) === 1 ? 'Terbuka untuk semua kurir, menunggu ada yang mengambil.' : 'Giliran adil: ditawarkan ke kurir paling longgar dulu.');
+        c.appendChild(mk('div', 'ln mut', stx + (Number(t.declines) > 0 ? ' · ' + t.declines + ' kurir menolak' : '')));
+      }
       if (t.status !== 'tersedia' && t.status !== 'menunggu_timbang') { var pb = mk('button', 'ghost', '📷 Foto bukti'); pb.onclick = function () { showProof(t); }; c.appendChild(pb); }
     } else if (t.type === 'delivery') {
       if (t.weighed) {
@@ -393,7 +407,15 @@ dcModule('DispatchView', function () {
         var c = taskCard(t);
         if (t.priority) c.insertBefore(mk('div', 'mut', '⭐ Zona Anda'), c.firstChild.nextSibling);
         var b = mk('button', '', 'Ambil tugas ini'); b.onclick = function () { kurAct(b, 'courier.claim', { type: t.type, task_id: t.task_id }, 'm'); };
-        c.appendChild(b); L.appendChild(c);
+        c.appendChild(b);
+        var dl = mk('div', 'dsp-row'), di = mk('input'), db = mk('button', 'ghost', 'Tidak bisa ambil');
+        di.placeholder = 'Alasan (wajib)'; di.maxLength = 120;
+        db.onclick = function () {
+          if (di.value.trim().length < 3) { $('kMsg').textContent = 'Isi alasan tidak bisa mengambil (minimal 3 huruf).'; return; }
+          if (!confirm('Tugas ini dilewatkan untuk Anda dan tidak muncul lagi. Lanjut?')) return;
+          kurAct(db, 'courier.decline', { type: t.type, task_id: t.task_id, reason: di.value });
+        };
+        dl.appendChild(di); dl.appendChild(db); c.appendChild(dl); L.appendChild(c);
       });
     } else if (K.tab === 'm') {
       trackList(L, d.tracking, 'Pesanan dalam proses (batas antar kembali)');
@@ -479,6 +501,7 @@ dcModule('DispatchView', function () {
     var s = await call('dispatch.status', {}, { quiet: quiet });
     if (!s.ok) { handleErr(s, 'dMsg'); return; }
     D.on = s.data.enabled; D.bname = s.data.branch_name || ''; paintSwitch($('dOwnerSw'), true);
+    var brh = $('dBr'); brh.textContent = ''; if (D.bname) { brh.appendChild(document.createTextNode('📍 ' + D.bname)); brh.appendChild(mk('small', '', 'Cabang yang sedang dipilih')); } brh.classList.toggle('hidden', !D.bname);
     $('dOff').classList.toggle('hidden', D.on); $('dBody').classList.toggle('hidden', !D.on && !isOwner());   // owner tetap bisa mengatur zona, rumus & gaji saat OFF
     $('dOff').textContent = 'Dispatch ' + (D.bname ? 'cabang ' + D.bname + ' ' : '') + 'sedang OFF. Pesanan antar-jemput ditangani manual seperti biasa dan kurir tidak melihat daftar tugas.' + (isOwner() ? ' Kurir, gaji, zona, dan pengaturan tetap bisa diatur lewat tab di bawah.' : ' Hanya Owner yang bisa menyalakan atau mematikan sistem ini.');
     if (!D.on && !isOwner()) return;
@@ -530,19 +553,19 @@ dcModule('DispatchView', function () {
   var ZCOL = ['#6bb3a6', '#e8590c', '#1f9d62', '#2f6fd6', '#c0392b', '#b8860b', '#0b7285', '#a61e4d'];
   function dspTabs() {
     var T = $('dTabs'); T.textContent = '';
-    var tabs = [['tugas', '📋 Tugas'], ['kurir', '🛵 Kurir']];
+    var tabs = [['tugas', '📋 Tugas'], ['kurir', '🛵 Kurir'], ['cerdas', '🧠 Cerdas']];
     if (isOwner()) tabs = tabs.concat([['gaji', '💰 Gaji'], ['zona', '🗺️ Zona'], ['atur', '⚙️ Atur']]);
     if (!tabs.some(function (x) { return x[0] === D.tab; })) D.tab = 'tugas';
     tabs.forEach(function (x) {
       var b = mk('button', D.tab === x[0] ? 'act' : 'ghost'); b.type = 'button'; var sp = x[1].split(' ');
       b.appendChild(mk('span', 'ti', sp[0])); b.appendChild(mk('span', '', sp.slice(1).join(' ')));
-      b.onclick = function () { if (DRAW.zid && x[0] !== 'zona') drawStop(); D.tab = x[0]; dspTabs(); dspShowTab(); if (x[0] === 'zona') dspMapPaint(D.data); };
+      b.onclick = function () { if (DRAW.zid && x[0] !== 'zona') drawStop(); D.tab = x[0]; dspTabs(); dspShowTab(); if (x[0] === 'zona') dspMapPaint(D.data); if (x[0] === 'cerdas') smartLoad(); };
       T.appendChild(b);
     });
     dspShowTab();
   }
   function dspShowTab() {
-    ['tugas', 'kurir', 'gaji', 'zona', 'atur'].forEach(function (k) { var e = $('ds' + k.charAt(0).toUpperCase() + k.slice(1)); if (e) e.classList.toggle('hidden', D.tab !== k); });
+    ['tugas', 'kurir', 'cerdas', 'gaji', 'zona', 'atur'].forEach(function (k) { var e = $('ds' + k.charAt(0).toUpperCase() + k.slice(1)); if (e) e.classList.toggle('hidden', D.tab !== k); });
   }
 
   function dspPaint() {
@@ -726,6 +749,97 @@ dcModule('DispatchView', function () {
     };
   }
 
+  // ---------- tab Cerdas: setelan per cabang + laporan adil ----------
+  var SM = { data: null };
+  async function smartLoad() {
+    var host = $('dSmart'); if (!host.firstChild) host.appendChild(mk('div', 'muted', 'Memuat…'));
+    var r = await call('dispatch.fairReport', {}, { quiet: true });
+    if (!r.ok) { handleErr(r, 'dMsg'); return; }
+    SM.data = r.data; smartPaint();
+  }
+  function smartPaint() {
+    var d = SM.data, host = $('dSmart'); host.textContent = ''; if (!d) return;
+    var cfg = d.cfg || {}, own = isOwner();
+    // --- saklar & catatan ---
+    var c0 = mk('div', 'dsp-card');
+    var hd = mk('div', 'hd'); hd.appendChild(mk('b', '', 'Dispatch cerdas · ' + (D.bname || d.branch_id))); hd.appendChild(mk('span', 'dsp-tag ' + (cfg.on ? 'del' : 'warn'), cfg.on ? 'AKTIF' : 'OFF')); c0.appendChild(hd);
+    c0.appendChild(mk('div', 'ln mut', cfg.on ? 'Tawaran tugas bergiliran ke kurir yang paling longgar, naik tahap otomatis, dan hari tanpa tugas dicatat.' : 'Sedang OFF: tugas langsung terbuka untuk semua kurir seperti dispatch biasa.'));
+    if (!cfg.cron) c0.appendChild(mk('div', 'dsp-warnbox', 'Penjadwal otomatis server belum aktif. Tahap tugas maju saat layar Dispatch atau aplikasi kurir dibuka (maksimal tertunda sampai ada yang membuka).'));
+    if (!cfg.att_on) c0.appendChild(mk('div', 'dsp-warnbox', 'Absensi belum dinyalakan, jadi “kurir hadir” dihitung dari status Siap saja dan peringatan/potongan minimal tugas harian tidak berjalan.'));
+    if (own) {
+      var sr = mk('div', 'dsp-row'), sb = mk('button', cfg.on ? 'ghost' : '', cfg.on ? 'Matikan dispatch cerdas' : 'Nyalakan dispatch cerdas');
+      sb.onclick = function () { if (!confirm((cfg.on ? 'Matikan' : 'Nyalakan') + ' dispatch cerdas untuk cabang ini?')) return; smartSave({ dispatch_smart: !cfg.on }, sb, 'Tersimpan.'); };
+      sr.appendChild(sb); c0.appendChild(sr);
+    }
+    host.appendChild(c0);
+    // --- ringkasan ---
+    var cs = d.couriers || [];
+    var c1 = mk('div', 'dsp-card'); c1.appendChild(mk('div', 'dsp-sec', '📊 Hari ini · ' + d.date));
+    c1.appendChild(mk('div', 'ln', 'Kurir siap & hadir: ' + d.present + ' · Tugas cabang hari ini: ' + d.tasks_today + (d.target_per_courier != null ? ' · Rata-rata ' + String(d.target_per_courier).replace('.', ',') + ' tugas/kurir' : '')));
+    if (!cs.length) c1.appendChild(mk('div', 'muted', 'Belum ada kurir di cabang ini.'));
+    else {
+      var t = mk('table', 'dsp-tbl dsp-sm'), th = mk('thead'), hr = mk('tr');
+      ['Kurir', 'Status', 'Beban', 'Tugas', 'Selesai', 'Menolak 30h', 'Abai 30h', 'Otomatis 30h', 'Di bawah minimum', 'Potongan bln ini'].forEach(function (h, i) { hr.appendChild(mk('th', i ? '' : 'nm', h)); }); th.appendChild(hr); t.appendChild(th);
+      var tb = mk('tbody');
+      cs.forEach(function (k) {
+        var tr = mk('tr');
+        [k.name, k.present ? 'Hadir' : (k.available ? 'Siap (belum hadir)' : 'Offline'), String(k.score).replace('.', ','), String(k.tasks_today), String(k.done_today), String(k.declined_30), String(k.ignored_30), String(k.auto_30), String(k.below_min_month) + ' hari', k.ded_month ? '−' + rp(k.ded_month) : rp(0)].forEach(function (v, i) { tr.appendChild(mk('td', i ? '' : 'nm', v)); });
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb); var sc = mk('div', 'dsp-scroll'); sc.appendChild(t); c1.appendChild(sc);
+      c1.appendChild(mk('div', 'dsp-help', 'Beban = tugas × bobot + nilai pesanan × bobot; makin kecil makin duluan ditawari. “Abai” = tugas yang dibuka ke semua kurir tapi kurir ini tidak mengambil. “Otomatis” = tugas yang ditugaskan sistem ke kurir ini.'));
+    }
+    host.appendChild(c1);
+    // --- pemeriksaan harian ---
+    var sn = d.scans || [];
+    var c2 = mk('div', 'dsp-card'); c2.appendChild(mk('div', 'dsp-sec', '🗓️ Pemeriksaan minimal tugas (30 hari)'));
+    c2.appendChild(mk('div', 'dsp-help', 'Tiap pagi sistem memeriksa hari kemarin. Hari ramai = jumlah tugas cabang ≥ jumlah kurir hadir. Hari sepi tidak dihitung.'));
+    var sn2 = sn.filter(function (x) { return x.busy; });
+    if (!sn2.length) c2.appendChild(mk('div', 'muted', 'Belum ada hari ramai yang diperiksa.'));
+    else {
+      var t2 = mk('table', 'dsp-tbl dsp-sm'), h2 = mk('thead'), r2 = mk('tr'); ['Tanggal', 'Kurir', 'Selesai', 'Hasil'].forEach(function (h, i) { r2.appendChild(mk('th', i === 3 ? '' : 'nm', h)); }); h2.appendChild(r2); t2.appendChild(h2);
+      var b2 = mk('tbody'); sn2.slice(0, 40).forEach(function (x) { var tr = mk('tr'); [x.date, x.name, String(x.done), x.penalized ? 'Di bawah minimum' + (x.amount ? ' · −' + rp(x.amount) : '') : 'Aman'].forEach(function (v, i) { tr.appendChild(mk('td', i === 3 ? '' : 'nm', v)); }); b2.appendChild(tr); });
+      t2.appendChild(b2); var sc2 = mk('div', 'dsp-scroll'); sc2.appendChild(t2); c2.appendChild(sc2);
+    }
+    host.appendChild(c2);
+    // --- setelan (owner) ---
+    if (!own) { host.appendChild(mk('div', 'info', 'Angka-angka dispatch cerdas hanya bisa diubah Owner.')); return; }
+    var g = {};
+    function card(title, intro) { var c = mk('div', 'dsp-card'); c.appendChild(mk('div', 'dsp-sec', title)); if (intro) c.appendChild(mk('div', 'dsp-help', intro)); host.appendChild(c); return c; }
+    function fld(c, key, label, val, help) { c.appendChild(mk('span', 'dsp-lbl', label)); var i = mk('input'); i.inputMode = 'numeric'; i.value = val == null ? '' : String(val); c.appendChild(i); g[key] = i; if (help) c.appendChild(mk('span', 'dsp-help', help)); }
+    var st = cfg.steps || {}, rg = st.regular || [], x6 = st.x6 || [], x23 = st.x23 || [];
+    var a = card('🔁 Giliran adil', 'Kurir paling longgar ditawari lebih dulu; kurir berikutnya baru melihat tugas setelah jeda ini.');
+    fld(a, 'dispatch_fair_step_sec', 'Jeda antar kurir — tugas biasa (detik)', cfg.fair_step_sec);
+    fld(a, 'dispatch_fair_max_sec', 'Tunggu maksimal — tugas biasa (detik)', cfg.fair_max_sec);
+    fld(a, 'dispatch_fair_step_x_sec', 'Jeda antar kurir — express (detik)', cfg.fair_step_x_sec);
+    fld(a, 'dispatch_fair_max_x_sec', 'Tunggu maksimal — express (detik)', cfg.fair_max_x_sec);
+    var b = card('⚖️ Cara menghitung beban kurir', 'Beban = jumlah tugas hari ini × bobot tugas + (nilai pesanan ÷ Rp100 ribu) × bobot nilai.');
+    fld(b, 'dispatch_w_task', 'Bobot per tugas', cfg.w_task); fld(b, 'dispatch_w_value', 'Bobot nilai pesanan', cfg.w_value);
+    var e = card('⏱️ Tahap bila tugas tidak diambil (menit sejak tugas dibuat)', 'Tahap 1: terbuka untuk semua kurir. Tahap 2: Owner/Admin diberi peringatan + bonus mendesak. Tahap 3: ditugaskan otomatis ke kurir paling longgar.');
+    e.appendChild(mk('b', '', 'Tugas biasa'));
+    fld(e, 'dispatch_window_min', 'Terbuka untuk semua', rg[0]); fld(e, 'dispatch_esc_alert_min', 'Peringatan', rg[1]); fld(e, 'dispatch_esc_auto_min', 'Ditugaskan otomatis', rg[2]);
+    e.appendChild(mk('b', '', 'Express 6 jam / 12 jam'));
+    fld(e, 'dispatch_window_express_min', 'Terbuka untuk semua', x6[0]); fld(e, 'dispatch_esc_alert_x6_min', 'Peringatan', x6[1]); fld(e, 'dispatch_esc_auto_x6_min', 'Ditugaskan otomatis', x6[2]);
+    e.appendChild(mk('b', '', 'Express 2 jam / 3 jam'));
+    fld(e, 'dispatch_window_x23_min', 'Terbuka untuk semua', x23[0]); fld(e, 'dispatch_esc_alert_x23_min', 'Peringatan', x23[1]); fld(e, 'dispatch_esc_auto_x23_min', 'Ditugaskan otomatis', x23[2]);
+    var f = card('💸 Bonus mendesak', 'Ditambahkan sekali ke bayaran tugas saat peringatan terkirim (tidak naik terus).');
+    fld(f, 'dispatch_urgent_bonus', 'Bonus mendesak (Rp)', cfg.urgent_bonus);
+    var h = card('📏 Minimal tugas harian', 'Hanya berjalan bila Absensi menyala. Potongan 0 = hanya dicatat, tidak memotong gaji.');
+    fld(h, 'dispatch_min_tasks', 'Minimal tugas per kurir pada hari ramai', cfg.min_tasks);
+    fld(h, 'dispatch_min_tasks_ded', 'Potongan per hari di bawah minimum (Rp)', cfg.min_tasks_ded);
+    fld(h, 'dispatch_warn_hour', 'Jam peringatan sore (0–23)', cfg.warn_hour);
+    var sv = mk('button', '', 'Simpan setelan dispatch cerdas'); host.appendChild(sv);
+    sv.onclick = function () {
+      var v = {}; Object.keys(g).forEach(function (k) { v[k] = String(g[k].value).replace(/[^\d.]/g, '') || '0'; });
+      smartSave(v, sv, 'Setelan dispatch cerdas tersimpan untuk cabang ini.');
+    };
+  }
+  async function smartSave(values, btn, msg) {
+    busy(btn, true); var r = await call('dispatch.smartSave', { values: values }); busy(btn, false);
+    if (!r.ok) { handleErr(r, 'dMsg'); return; }
+    $('dMsg').textContent = msg; await smartLoad(); dspLoad(true);
+  }
+
   // ---------- tab Zona: daftar ringkas + form saat diketuk ----------
   function dspZonesPaint(d) {
     var Z = $('dZones'); Z.textContent = '';
@@ -898,11 +1012,12 @@ dcModule('DispatchView', function () {
     var t = mk('table', 'dsp-tbl'), th = mk('thead'), hr = mk('tr');
     ['Kurir', 'Gaji pokok', 'Tugas', 'Bonus jarak', 'Express/komisi', 'Lembur', 'Potongan', 'Total'].forEach(function (h) { hr.appendChild(mk('th', '', h)); }); th.appendChild(hr); t.appendChild(th);
     var tb = mk('tbody');
-    R.rows.forEach(function (x) { var tr = mk('tr'); [x.name, rp(x.base_salary), String(x.tasks) + (x.express_tasks ? ' (' + x.express_tasks + ' exp)' : ''), rp(x.distance_bonus), rp(x.other_pay), rp(x.ot_pay || 0), x.ded_total ? '−' + rp(x.ded_total) : rp(0), rp(x.total)].forEach(function (v, i) { tr.appendChild(mk('td', i === 7 ? 'dsp-bon' : '', v)); }); tb.appendChild(tr); });
+    R.rows.forEach(function (x) { var tr = mk('tr'); [x.name, rp(x.base_salary), String(x.tasks) + (x.express_tasks ? ' (' + x.express_tasks + ' exp)' : ''), rp(x.distance_bonus), rp(x.other_pay), rp(x.ot_pay || 0), (Number(x.ded_total || 0) + Number(x.ded_nodeliv || 0)) ? '−' + rp(Number(x.ded_total || 0) + Number(x.ded_nodeliv || 0)) : rp(0), rp(x.total)].forEach(function (v, i) { tr.appendChild(mk('td', i === 7 ? 'dsp-bon' : '', v)); }); tb.appendChild(tr); });
     t.appendChild(tb);
     var tf = mk('tfoot'), fr = mk('tr'); fr.appendChild(mk('td', '', 'Total')); for (var i = 0; i < 6; i++) fr.appendChild(mk('td', '', '')); fr.appendChild(mk('td', '', rp(R.total))); tf.appendChild(fr); t.appendChild(tf);
     var sc = mk('div', 'dsp-scroll'); sc.appendChild(t); c.appendChild(sc);
     R.rows.forEach(function (x) { var ks = Object.keys(x.by_brand || {}); if (ks.length > 1) c.appendChild(mk('div', 'ln mut', x.name + ' per brand: ' + ks.map(function (k) { return k + ' ' + x.by_brand[k].tasks + ' tugas ' + rp(x.by_brand[k].pay); }).join(' · '))); });
+    R.rows.forEach(function (x) { if (Number(x.ded_nodeliv) > 0) c.appendChild(mk('div', 'ln mut', x.name + ': potongan tanpa tugas minimal ' + rp(x.ded_nodeliv) + ' (sudah termasuk di kolom Potongan).')); });
     function attLine(x) { var a = x.att || x; if (!a || a.bolos_days === undefined) return ''; return 'bolos ' + a.bolos_days + ' hari · izin ' + a.izin_days + ' hari · sakit ' + (a.sakit_days || 0) + ' hari · telat ' + a.late_count + '× (' + a.late_min + ' mnt) · lembur disetujui ' + a.ot_min + ' mnt'; }
     R.rows.forEach(function (x) { var l = attLine(x); if (l) c.appendChild(mk('div', 'ln mut', x.name + ': ' + l)); });
     c.appendChild(mk('div', 'ln mut', 'Dihitung dari tugas yang selesai (barang diterima outlet / pelanggan) pada bulan itu. Gaji pokok diisi di kartu kurir di atas. Potongan (bolos, izin, telat) dan bayaran lembur diatur Owner di Absensi Karyawan → Atur; hanya lembur yang disetujui dibayar.'));

@@ -87,7 +87,7 @@ dcModule('GajiView', function () {
       var c = mk('div', 'card'); var h = mk('div', 'big'); h.appendChild(mk('b', '', x.name)); h.appendChild(mk('span', 'pill', 'Kurir')); c.appendChild(h);
       ln(c, 'Gaji pokok', rp(x.base_salary)); ln(c, 'Tugas (' + x.tasks + (x.express_tasks ? ', ' + x.express_tasks + ' express' : '') + ')', rp(Number(x.distance_bonus || 0) + Number(x.other_pay || 0)));
       ln(c, '↳ bonus jarak', rp(x.distance_bonus)); ln(c, '↳ express / komisi', rp(x.other_pay));
-      ln(c, 'Lembur', rp(x.ot_pay || 0)); ln(c, 'Potongan', x.ded_total ? '−' + rp(x.ded_total) : rp(0), !!x.ded_total);
+      ln(c, 'Lembur', rp(x.ot_pay || 0)); var dtot = Number(x.ded_total || 0) + Number(x.ded_nodeliv || 0); ln(c, 'Potongan', dtot ? '−' + rp(dtot) : rp(0), !!dtot); if (Number(x.ded_nodeliv) > 0) ln(c, '↳ tanpa tugas minimal', '−' + rp(x.ded_nodeliv), true);
       var t = mk('div', 'ln tot'); t.appendChild(mk('span', '', 'Total')); t.appendChild(mk('span', 'tt', rp(x.total))); c.appendChild(t);
       var tx = attTxt(x.att || x); if (tx) c.appendChild(mk('div', 'mut', tx)); g.appendChild(c);
     });
