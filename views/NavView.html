@@ -8,7 +8,7 @@ dcModule('NavView', function () {
     + '#dcNav{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);background:#fff;z-index:301;transform:translateX(-105%);transition:transform .22s ease;padding:18px 14px;overflow:auto;box-shadow:6px 0 28px rgba(24,50,45,.3)}#dcNav.on{transform:none}'
     + '#dcNav h3{margin:2px 0 2px;font-size:17px;color:#0f4c4a}#dcNav .who{color:#68807a;font-size:13px;margin-bottom:12px}'
     + '#dcNav button.it{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 6px;padding:13px 12px;border-radius:12px;background:#f4fbfa;color:#0f4c4a;font-weight:700;font-size:15px;text-align:left;border:0}'
-    + '#dcNav button.it:active{background:#e3f5f2}#dcNav button.it.out{background:#fdecea;color:#a52a24}#dcNav .ic{font-size:20px;width:26px;text-align:center}#dcNav .sep{height:1px;background:#e2f0ee;margin:10px 0}#dcNav .gh{height:auto;background:none;margin:14px 4px 6px;font-size:12px;font-weight:800;color:#68807a;letter-spacing:.02em}'
+    + '#dcNav button.it:active{background:#e3f5f2}#dcNav button.it.out{background:#fdecea;color:#a52a24}#dcNav .lbl small{display:block;font-weight:600;font-size:12px;color:#68807a;margin-top:2px}#dcNav .ic{font-size:20px;width:26px;text-align:center}#dcNav .sep{height:1px;background:#e2f0ee;margin:10px 0}#dcNav .gh{height:auto;background:none;margin:14px 4px 6px;font-size:12px;font-weight:800;color:#68807a;letter-spacing:.02em}'
     + '#dcNav .ver{margin-top:14px;padding-top:10px;border-top:1px solid #e2f0ee;font-size:12px;color:#85a39d;line-height:1.5}#dcNav .bd{margin-left:auto;background:#d9534f;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px}';
   document.head.appendChild(css);
   var ham = mk('button'); ham.id = 'dcHam'; ham.type = 'button'; ham.setAttribute('aria-label', 'Menu cepat'); ham.className = 'hidden';
@@ -100,7 +100,7 @@ dcModule('NavView', function () {
       var op = [];
       if (DC.canSee && DC.canSee()) op.push(['🧺', 'Pesanan', function () { DC.openOrders(); }]);
       if (DC.openCust) op.push(['👥', 'Pelanggan', function () { DC.openCust(); }]);
-      if (DC.openDispatch && oa) op.push(['🛵', 'Dispatch Kurir', function () { DC.openDispatch(); }, info.alerts]);
+      if (DC.openDispatch && oa) op.push(['🛵', 'Dispatch Kurir', function () { DC.openDispatch(); }, info.alerts, '', DC.scopeAll && DC.scopeAll() ? 'Cabang: pilih saat dibuka' : 'Cabang: ' + ((DC.bname && DC.curBranch && DC.bname(DC.curBranch())) || '-')]);
       grp('Operasional', op);
       var tm = [];
       if (ab) tm.push(['🕘', 'Absen', function () { DC.openAbsen(); }, info.attBadge || (info.attTodo ? '!' : 0)]);
@@ -141,7 +141,7 @@ dcModule('NavView', function () {
       items().forEach(function (it) {
         if (it.h) { nav.appendChild(mk('div', 'sep gh', it.h)); return; }
         var b = mk('button', 'it' + (it[4] ? ' ' + it[4] : '')); b.type = 'button';
-        b.appendChild(mk('span', 'ic', it[0])); b.appendChild(mk('span', '', it[1])); if (it[3]) b.appendChild(mk('span', 'bd', String(it[3])));
+        b.appendChild(mk('span', 'ic', it[0])); var lb = mk('span', 'lbl'); lb.appendChild(document.createTextNode(it[1])); if (it[5]) lb.appendChild(mk('small', '', it[5])); b.appendChild(lb); if (it[3]) b.appendChild(mk('span', 'bd', String(it[3])));
         b.onclick = function () { close(); it[2](); }; nav.appendChild(b);
       });
       nav.appendChild(mk('div', 'ver', 'V2 · build ' + (window.DC_BUILD_ID || '?') + (info.srv ? ' · server ' + info.srv : '')));
