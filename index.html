@@ -141,7 +141,7 @@
 <button id="dcAiFab" type="button" class="hidden" title="Isi pesanan dengan AI (Owner/Admin)" aria-label="Asisten AI">✨</button>
 <div class="wrap" id="dcWrap">
   <div class="topbar empty"><button id="dcBack" class="back hidden" type="button">&#8249; Kembali</button></div>
-  <div class="brand"><img id="dcLogo" class="hidden" alt="[Brand Anda] Laundry"><div><div id="roleBadge" class="rolebadge hidden"></div><h1 id="dcTitle">[Brand Anda] Laundry</h1><p>Kasir laundry express 24 jam, Bali</p></div></div>
+  <div class="brand"><img id="dcLogo" class="hidden" alt="[Brand Anda] Laundry"><div><div id="roleBadge" class="rolebadge hidden"></div><h1 id="dcTitle">[Brand Anda] Laundry</h1><p>Kasir laundry express 24 jam, Boyolali</p></div></div>
   <div id="dcBanner" class="banner hidden"></div>
 
   <div id="loading" class="card"><div class="loader"><div class="dots"><i></i><i></i><i></i></div><div class="ltxt">Memuat...</div></div></div>
@@ -696,7 +696,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-CB1';
+  var CLIENT_BUILD = '20261216-CB2';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -745,9 +745,9 @@
 <script>
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
-  var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-CB1';
-  window.DC_BUILD_ID = '20261216-CB1';
+  var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'NavView', 'ThemeView'];
+  var V = window.DC_BUILD || '20261216-CB2';
+  window.DC_BUILD_ID = '20261216-CB2';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
