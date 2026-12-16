@@ -312,7 +312,8 @@ dcModule('BranchView', function () {
     if (S.wz) { root.appendChild(wizCard()); ov.scrollTop = keep; return; }
     if (S.set) { root.appendChild(setCard()); ov.scrollTop = keep; return; }
     if (S.form) root.appendChild(formCard());
-    else { var ch = mk('div', 'chips'), ad = mk('button', 'sv', '+ Tambah cabang'); ad.type = 'button'; ad.onclick = function () { S.form = blank(); S.msg = ''; paint(); }; ch.appendChild(ad); root.appendChild(ch); }
+    else if (DC.realRole && DC.realRole() === 'developer') { var ch = mk('div', 'chips'), ad = mk('button', 'sv', '+ Tambah cabang'); ad.type = 'button'; ad.onclick = function () { S.form = blank(); S.msg = ''; paint(); }; ch.appendChild(ad); root.appendChild(ch); }
+    else root.appendChild(mk('div', 'cur', 'Cabang baru ditambahkan oleh Developer (penjual aplikasi) sesuai paket. Hubungi Developer bila perlu cabang tambahan.'));
     root.appendChild(listCard()); root.appendChild(usersCard()); ov.scrollTop = keep;
   }
   DC.openBranch = function () { root.innerHTML = '<p>Memuat…</p>'; ov.classList.add('on'); S.form = null; S.set = null; S.wz = null; S.msg = ''; load(); };

@@ -135,7 +135,7 @@ dcModule('NavView', function () {
     nav.textContent = '';
     nav.appendChild(mk('h3', '', state.user.full_name || state.user.username || ''));
     var bnm = DC.scopeAll && DC.scopeAll() ? 'Semua cabang' : (DC.bname && DC.curBranch ? DC.bname(DC.curBranch()) : '');
-    nav.appendChild(mk('div', 'who', (({ owner: 'Owner', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' })[role()] || role()) + (bnm ? ' · ' + bnm : '')));
+    nav.appendChild(mk('div', 'who', (({ developer: 'Developer', owner: 'Owner', manager: 'Manager', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' })[DC.realRole ? DC.realRole() : role()] || role()) + (bnm ? ' · ' + bnm : '')));
     function draw() {
       [].slice.call(nav.querySelectorAll('.it,.sep,.ver,.gh')).forEach(function (e) { e.remove(); });
       items().forEach(function (it) {
