@@ -135,6 +135,18 @@
   .busy { position:fixed; inset:0; z-index:50; background:rgba(252,248,246,.78); display:flex; align-items:center; justify-content:center; }
   .busy .loader { background:#fff; border:1.5px solid var(--line); border-radius:24px; padding:34px 44px; box-shadow:0 12px 40px rgba(48,99,88,.15); }
   .busy .loader .dots i { width:28px; height:28px; }
+  /* tabel lebar jadi kartu di HP (tahap R) */
+  @media (max-width:560px) {
+    table.rsp thead { display:none; }
+    table.rsp, table.rsp tbody, table.rsp tfoot { display:block; width:100%; }
+    table.rsp tr { display:block; background:#fff; border:1.5px solid #e1f3f0; border-radius:12px; margin:8px 0; padding:6px 10px; }
+    table.rsp td { display:flex !important; justify-content:space-between; gap:12px; white-space:normal !important; text-align:right !important; border:0 !important; padding:3px 0 !important; font-size:13.5px; }
+    table.rsp td::before { content:attr(data-l); color:#68807a; font-weight:600; text-align:left; }
+    table.rsp td:first-child { font-weight:800; font-size:15px; color:#0f4c4a; text-align:left !important; }
+    table.rsp td:first-child::before { content:none; }
+    table.rsp td:empty { display:none !important; }
+    table.rsp tfoot tr { background:#f0faf8; }
+  }
 </style>
 </head>
 <body>
@@ -350,6 +362,8 @@
     if (pending === 0) { clearTimeout(busyTimer); $('dcBusy').classList.add('hidden'); }
   }
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  // tabel -> kartu di HP: salin judul kolom ke tiap sel (data-l)
+  window.rspTable = function (t) { try { var hs = [].map.call(t.querySelectorAll('thead th'), function (x) { return x.textContent; }); [].forEach.call(t.querySelectorAll('tbody tr, tfoot tr'), function (tr) { [].forEach.call(tr.children, function (td, i) { td.setAttribute('data-l', hs[i] || ''); }); }); t.classList.add('rsp'); } catch (e) {} return t; };
   function smallBtn(label, fn, cls) { var b = mk('button', 'sm' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.onclick = fn; return b; }
 
   // ---------- Pelaporan kesalahan di layar ----------
@@ -734,7 +748,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-DZ';
+  var CLIENT_BUILD = '20261216-R';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -784,8 +798,8 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'KeuanganView', 'PkView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-DZ';
-  window.DC_BUILD_ID = '20261216-DZ';
+  var V = window.DC_BUILD || '20261216-R';
+  window.DC_BUILD_ID = '20261216-R';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
