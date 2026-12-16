@@ -201,6 +201,11 @@
       <label for="fRole">Peran</label>
       <select id="fRole"></select>
     </div>
+    <div id="fBrWrap" class="hidden">
+      <label>Cabang yang dikelola Manager</label>
+      <div class="muted" style="font-size:12px;margin:-2px 0 6px">Cabang utama = cabang aktif saat akun dibuat. Centang cabang tambahan.</div>
+      <div id="fBrList"></div>
+    </div>
     <button id="btnFormSave">Simpan</button>
     <button id="btnFormBack" class="ghost">Batal</button>
     <div id="msgForm" class="msg"></div>
@@ -524,6 +529,7 @@
       var left = mk('div');
       left.appendChild(mk('strong', '', u.full_name));
       left.appendChild(mk('div', 'muted', '@' + u.username + (u.whatsapp ? ' · ' + u.whatsapp : '')));
+      if (u.role === 'manager' && u.branch_ids && u.branch_ids.length) { loadBr().then(function () { var d = mk('div', 'muted', 'Cabang: ' + u.branch_ids.map(brName).join(', ')); left.appendChild(d); }); }
       var right = mk('div');
       right.appendChild(mk('span', 'pill', ROLE[u.role] || u.role));
       right.appendChild(mk('span', 'pill ' + (u.is_active ? 'ok' : 'bad'), u.is_active ? 'Aktif' : 'Nonaktif'));
@@ -555,11 +561,35 @@
     $('fUserWrap').classList.toggle('hidden', mode !== 'create');
     $('fRoleWrap').classList.toggle('hidden', mode !== 'create');
     var sel = $('fRole'); sel.textContent = '';
-    (state.user.role === 'owner' ? ['kurir', 'cs', 'admin'] : ['kurir']).forEach(function (r) {
+    var rr = window.DC.realRole();
+    (rr === 'developer' ? ['kurir', 'cs', 'admin', 'manager', 'owner'] : rr === 'owner' ? ['kurir', 'cs', 'admin', 'manager'] : state.user.role === 'owner' ? ['kurir', 'cs', 'admin'] : ['kurir']).forEach(function (r) {
       var o = document.createElement('option'); o.value = r; o.textContent = ROLE[r]; sel.appendChild(o);
     });
+    sel.onchange = function () { paintBr(); };
+    form.brPick = (u && u.role === 'manager') ? (u.branch_ids || []).slice() : [];
+    form.role = u ? u.role : null;
+    paintBr();
     $('msgForm').textContent = '';
     show('v-form');
+  }
+  // M2: pilihan cabang untuk akun Manager (hanya Owner/Developer)
+  var brAll = [];
+  async function loadBr() { if (brAll.length) return; var r = await call('branch.list', {}, { quiet: true }); if (r.ok) brAll = r.data.branches || []; }
+  function brName(id) { for (var i = 0; i < brAll.length; i++) if (brAll[i].branch_id === id) return brAll[i].name; return id; }
+  async function paintBr() {
+    var rr = window.DC.realRole(), can = rr === 'owner' || rr === 'developer';
+    var role = form.mode === 'create' ? $('fRole').value : form.role;
+    var show_ = can && role === 'manager';
+    $('fBrWrap').classList.toggle('hidden', !show_);
+    if (!show_) return;
+    await loadBr();
+    var box = $('fBrList'); box.textContent = '';
+    brAll.forEach(function (b) {
+      var l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:500';
+      var c = document.createElement('input'); c.type = 'checkbox'; c.style.cssText = 'width:auto;margin:0'; c.checked = form.brPick.indexOf(b.branch_id) >= 0; c.value = b.branch_id;
+      c.onchange = function () { var i = form.brPick.indexOf(b.branch_id); if (c.checked && i < 0) form.brPick.push(b.branch_id); if (!c.checked && i >= 0) form.brPick.splice(i, 1); };
+      l.appendChild(c); l.appendChild(document.createTextNode(b.name + (b.is_active ? '' : ' (nonaktif)'))); box.appendChild(l);
+    });
   }
   $('btnFormBack').onclick = function () { openUsers(); };
 
@@ -574,6 +604,11 @@
     }
     busy(b, false, 'Simpan');
     if (!r.ok) { handleErr(r, 'msgForm'); return; }
+    var rr = window.DC.realRole(), tid = form.mode === 'create' ? r.data.user_id : form.id, isMgr = form.mode === 'create' ? $('fRole').value === 'manager' : form.role === 'manager';
+    if (isMgr && (rr === 'owner' || rr === 'developer')) {
+      var r2 = await call('users.setBranches', { user_id: tid, branch_ids: form.brPick || [] });
+      if (!r2.ok) { if (form.mode === 'create') { showResult('Akun dibuat, tapi cabang gagal disimpan: ' + r2.error.message, r.data.username, r.data.temp_password); return; } handleErr(r2, 'msgForm'); return; }
+    }
     if (form.mode === 'create') showResult('Akun berhasil dibuat', r.data.username, r.data.temp_password);
     else openUsers('Perubahan disimpan.');
   };
@@ -699,7 +734,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-M1';
+  var CLIENT_BUILD = '20261216-M2';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -749,8 +784,8 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-M1';
-  window.DC_BUILD_ID = '20261216-M1';
+  var V = window.DC_BUILD || '20261216-M2';
+  window.DC_BUILD_ID = '20261216-M2';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
