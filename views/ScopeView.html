@@ -173,7 +173,7 @@ dcModule('ScopeView', function () {
     if (DC.dropHomeCache) DC.dropHomeCache(); if (DC.dropDetailCache) DC.dropDetailCache();
     try { window.dispatchEvent(new Event('dcscope')); } catch (e) {}
     if (DC.toast) DC.toast(id === 'ALL' ? 'Menampilkan semua cabang' : 'Cabang: ' + bname(id));
-    if (after) after(); else if (typeof goHome === 'function') goHome();
+    if (after) after(); else if (DC.afterScope) DC.afterScope(); else if (typeof goHome === 'function') goHome();
   }
   chip.onclick = function () { var pk = document.getElementById('dcPkOv'); if (pk && pk.classList.contains('on')) return; if (canPick()) openSheet(); };
   ov.onclick = closeSheet;

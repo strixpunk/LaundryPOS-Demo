@@ -148,7 +148,7 @@ dcModule('PkView', function () {
     var al = d.alerts || [], nw = al.filter(function (a) { return a.level === 'warn'; }).length, ni = al.length - nw;
     if (al.length) {
       var ab = mk('div', 'albar');
-      var b1 = btn(nw ? 'warn' : '', (nw ? '⚠️ ' + nw + ' perlu perhatian' : '') + (nw && ni ? ' · ' : '') + (ni ? 'ℹ️ ' + ni + ' info' : ''), openAlerts); ab.appendChild(b1);
+      var b1 = btn(nw ? 'warn' : '', '', openAlerts); if (nw) b1.appendChild(mk('span', '', '⚠️ ' + nw + ' perlu perhatian')); if (nw && ni) b1.appendChild(mk('span', 'dv', ' · ')); if (ni) b1.appendChild(mk('span', '', 'ℹ️ ' + ni + ' info')); ab.appendChild(b1);
       root.appendChild(ab);
     }
 
