@@ -135,7 +135,7 @@ dcModule('DispatchView', function () {
   function isOA() { return state.user && (state.user.role === 'owner' || state.user.role === 'admin'); }
   var STL = { tersedia: 'Belum ada kurir', diambil: 'Diambil kurir', menuju_pelanggan: 'Menuju pelanggan', sampai: 'Di lokasi', dijemput: 'Barang dijemput', diterima_outlet: 'Selesai (di outlet)',
     menuju_outlet: 'Menuju outlet', diambil_outlet: 'Barang dari outlet', menunggu_timbang: 'Di outlet, menunggu timbang', diterima_pelanggan: 'Selesai (diterima)', dibatalkan: 'Dibatalkan', gagal: 'Gagal', pelanggan_tidak_ada: 'Pelanggan tidak ada' };
-  function mapHref(t) { var m = t.map_link || ''; if (/^https?:\/\//i.test(m)) return m; return t.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.address) : ''; }
+  function mapHref(t) { if (t.lat != null && t.lng != null) return 'https://www.google.com/maps?q=' + t.lat + ',' + t.lng; var m = t.map_link || ''; if (/^https?:\/\//i.test(m)) return m; return t.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.address) : ''; }
   function waHref(t) { var d = String(t.whatsapp || '').replace(/\D/g, ''); if (!d) return ''; if (d.charAt(0) === '0') d = '62' + d.slice(1); return 'https://wa.me/' + d; }
   function link(txt, href) { var a = mk('a', '', txt); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
 
@@ -553,6 +553,17 @@ dcModule('DispatchView', function () {
     var open = d.tasks.filter(function (t) { return ['diterima_outlet', 'diterima_pelanggan', 'dibatalkan', 'gagal'].indexOf(t.status) < 0; });
     var done = d.tasks.filter(function (t) { return open.indexOf(t) < 0; });
     cashPaint(T);
+    if (d.no_loc && d.no_loc.length) {
+      var nb = mk('div', 'dsp-card alert'); nb.appendChild(mk('div', 'ln', '📍 Menunggu titik lokasi (' + d.no_loc.length + ')'));
+      nb.appendChild(mk('div', 'ln mut', 'Tugas kurir baru dibuat setelah titik lokasi pesanan diset.'));
+      d.no_loc.forEach(function (x) {
+        var r0 = mk('div', 'dsp-row'); r0.appendChild(mk('span', 'ln', x.order_code + ' · ' + (x.customer_name || '-') + (x.address ? ' · ' + x.address : '')));
+        var bb = mk('button', '', 'Atur titik');
+        bb.onclick = async function () { if (!DC.askLoc) return; var okk = await DC.askLoc({ order_id: x.order_id, order_code: x.order_code, location: x.address, map_link: x.map_link }); if (okk) dspLoad(); };
+        r0.appendChild(bb); nb.appendChild(r0);
+      });
+      T.appendChild(nb);
+    }
     if (d.cfg && d.cfg.enabled && !open.length) T.appendChild(mk('div', 'muted', 'Tidak ada tugas berjalan.'));
     open.forEach(function (t) {
       var c = taskCard(t, { board: true });
