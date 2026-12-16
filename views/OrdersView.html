@@ -9,6 +9,14 @@
 .locres{margin:6px 0;max-height:170px;overflow:auto}.locres .r{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #e6efed;font-size:13px}.locres .r span{flex:1;min-width:0;word-break:break-word}.locres .r button{width:auto;margin:0;padding:6px 12px;flex:none}
 .rsnov input.li{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:10px;border:1.5px solid #d8ece8;font:inherit}
 .cpaybox{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fff7e8;border:1.5px solid #f0c070;font-size:14px;line-height:1.45}
+.tkc{border:1.5px solid #d8ece8;border-radius:14px;padding:10px 12px;margin:8px 0;background:#fbfefd}
+.tkc .tk-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tkc .tk-h b{font-size:15px}
+.tkc .tk-st{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#e3f3f0;color:#1f5f58}
+.tkc .tk-st.ok{background:#d8f1e1;color:#1f6a3d}.tkc .tk-st.bad{background:#fbe0dc;color:#9b2c20}.tkc .tk-st.warn{background:#fdecc8;color:#8a5a00}
+.tkc .tk-r{font-size:13px;color:#4f6a65;margin-top:4px}.tkc .tk-r b{color:#1f2d2b}
+.tkc .tk-bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.tkc .tk-bt button,.tkc .tk-bt a{width:auto;margin:0;padding:7px 12px;font-size:13px;border-radius:10px}
+.tkg{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.tkg figure{margin:0}.tkg img{width:100%;border-radius:10px;display:block;cursor:zoom-in;background:#eef5f3;min-height:90px;object-fit:cover}
+.tkg figcaption{font-size:12px;color:#4f6a65;margin-top:3px}
 .rsnov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
 .rsnov .bx{background:#fff;border-radius:16px;padding:18px;max-width:440px;width:100%}
 .rsnov textarea{width:100%;min-height:80px;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:10px;border:1.5px solid #d8ece8;font:inherit}
@@ -1030,6 +1038,66 @@ dcModule('OrdersView', function () {
   }
   DC.buildReport = buildReport;
 
+  // ===== Kurir jemput + kurir antar + galeri foto bukti (N2) =====
+  var TSTN = { tersedia: 'Menunggu kurir', diambil: 'Diambil kurir', menuju_pelanggan: 'Menuju pelanggan', sampai: 'Sampai di lokasi', dijemput: 'Barang dijemput', diterima_outlet: 'Diterima outlet',
+    menunggu_timbang: 'Menunggu timbang', menuju_outlet: 'Menuju outlet', diambil_outlet: 'Diambil dari outlet', diterima_pelanggan: 'Diterima pelanggan', dibatalkan: 'Dibatalkan', pelanggan_tidak_ada: 'Pelanggan tidak ada', selesai: 'Selesai' };
+  var STEPN = { sampai: 'Sampai di lokasi', dijemput: 'Barang dijemput', diterima_pelanggan: 'Diserahkan ke pelanggan', diterima_outlet: 'Diterima outlet', pelanggan_tidak_ada: 'Pelanggan tidak ada' };
+  function tkTime(iso) {
+    if (!iso) return ''; try { return new Date(iso).toLocaleString('id-ID', { timeZone: window.DC_TZ || 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':'); } catch (e) { return ''; }
+  }
+  function openGallery(t, orderCode) {
+    var ov = mk('div', 'rsnov'), bx = mk('div', 'bx'); ov.appendChild(bx); bx.style.maxHeight = '90vh'; bx.style.overflow = 'auto'; bx.style.maxWidth = '520px';
+    function end() { try { document.body.removeChild(ov); } catch (e) {} }
+    bx.appendChild(mk('h3', '', '📷 Foto bukti ' + (t.type === 'pickup' ? 'jemput' : 'antar') + ' · ' + orderCode));
+    var body = mk('div', 'muted', 'Memuat foto…'); bx.appendChild(body);
+    var cl = mk('button', 'ghost', 'Tutup'); cl.type = 'button'; cl.onclick = end; bx.appendChild(cl);
+    ov.onclick = function (e) { if (e.target === ov) end(); };
+    document.body.appendChild(ov);
+    call('dispatch.proof', { task_id: t.task_id }, { quiet: true }).then(function (r) {
+      body.textContent = '';
+      if (!r.ok) { body.textContent = 'Gagal memuat foto.'; return; }
+      var ph = r.data.photos || [];
+      if (!ph.length) { body.textContent = 'Belum ada foto (atau sudah dihapus otomatis; foto disimpan ' + r.data.keep_days + ' hari).'; return; }
+      var g = mk('div', 'tkg');
+      ph.forEach(function (f) {
+        var fg = mk('figure'), im = document.createElement('img'); im.src = 'data:image/jpeg;base64,' + f.photo; im.alt = STEPN[f.step] || 'Foto bukti';
+        im.onclick = function () { var z = mk('div', 'rsnov'); var zi = document.createElement('img'); zi.src = im.src; zi.style.cssText = 'max-width:100%;max-height:92vh;border-radius:10px'; z.appendChild(zi); z.onclick = function () { document.body.removeChild(z); }; document.body.appendChild(z); };
+        fg.appendChild(im);
+        fg.appendChild(mk('figcaption', '', (STEPN[f.step] || 'Foto') + ' · ' + tkTime(f.at) + (f.lat ? ' · GPS ✓' : ' · tanpa GPS')));
+        g.appendChild(fg);
+      });
+      body.appendChild(g);
+      body.appendChild(mk('div', 'muted', 'Ketuk foto untuk memperbesar. Foto dihapus otomatis setelah ' + r.data.keep_days + ' hari.'));
+    });
+  }
+  function tasksSection(box, d) {
+    var tk = d.tasks || [], o = d.order;
+    if (o.fulfillment !== 'pickup_delivery' && !tk.length) return;
+    box.appendChild(mk('h3', 'sec', 'Kurir & bukti'));
+    if (!tk.length) { box.appendChild(mk('div', 'muted', 'Belum ada tugas kurir untuk pesanan ini' + (d.loc && !d.loc.ok ? ' (titik lokasi belum diset).' : '.'))); return; }
+    tk.forEach(function (t) {
+      var c = mk('div', 'tkc'), h = mk('div', 'tk-h');
+      h.appendChild(mk('b', '', (t.type === 'pickup' ? '🛵 Jemput' : '🚚 Antar') + (t.express ? ' · Express' : '')));
+      var okS = /diterima|selesai/.test(t.status), badS = /dibatalkan/.test(t.status), warnS = /tidak_ada|tersedia|menunggu/.test(t.status);
+      h.appendChild(mk('span', 'tk-st' + (okS ? ' ok' : badS ? ' bad' : warnS ? ' warn' : ''), TSTN[t.status] || t.status));
+      c.appendChild(h);
+      var r1 = mk('div', 'tk-r'); r1.appendChild(document.createTextNode('Kurir: ')); r1.appendChild(mk('b', '', t.courier_name || 'Belum ada kurir')); c.appendChild(r1);
+      var times = [];
+      if (t.claimed_at) times.push('diambil ' + tkTime(t.claimed_at)); if (t.started_at) times.push('mulai ' + tkTime(t.started_at)); if (t.completed_at) times.push('selesai ' + tkTime(t.completed_at));
+      if (times.length) c.appendChild(mk('div', 'tk-r', times.join(' · ')));
+      if (t.address) c.appendChild(mk('div', 'tk-r', 'Alamat: ' + t.address));
+      if (t.failure_reason) c.appendChild(mk('div', 'tk-r', 'Alasan: ' + t.failure_reason));
+      if (t.notes) c.appendChild(mk('div', 'tk-r', 'Catatan: ' + t.notes));
+      var bt = mk('div', 'tk-bt');
+      if (t.photos > 0) { var pb = mk('button', '', '📷 Lihat ' + t.photos + ' foto bukti'); pb.type = 'button'; pb.onclick = function () { openGallery(t, o.order_code); }; bt.appendChild(pb); }
+      else c.appendChild(mk('div', 'tk-r', 'Belum ada foto bukti.'));
+      var wd = String(t.courier_wa || '').replace(/\D/g, '');
+      if (wd) { var wa = mk('a', 'wa', 'WhatsApp kurir'); wa.href = 'https://wa.me/' + wd; wa.target = '_blank'; wa.rel = 'noopener'; bt.appendChild(wa); }
+      if (bt.childNodes.length) c.appendChild(bt);
+      box.appendChild(c);
+    });
+  }
+
   // ===== Atur titik lokasi (tahap 2A): link Maps / koordinat / cari OpenStreetMap =====
   var SRCN = { link: 'dari link Maps', osm: 'dari pencarian OpenStreetMap', manual: 'diisi manual', saved: 'titik tersimpan pelanggan (cek bila pindah)', ai: 'dari AI', seed: 'titik contoh data demo' };
   function loadLeafletOnce() {
@@ -1315,6 +1383,7 @@ dcModule('OrdersView', function () {
       box.appendChild(DC.kv('Jumlah kantong', (o.bag_count || '-') + (o.bag_clean_kg || o.bag_treat_kg ? ' · CLEAN ' + (o.bag_clean_kg || 0) + ' kg · TREATMENT ' + (o.bag_treat_kg || 0) + ' kg' : '')));
     }
 
+    tasksSection(box, d);
     box.appendChild(mk('h3', 'sec', 'Item'));
     d.items.forEach(function (i) {
       var r = mk('div', 'hrow');
