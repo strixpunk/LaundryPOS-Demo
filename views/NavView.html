@@ -115,11 +115,11 @@ dcModule('NavView', function () {
       var pg = [];
       if (DC.openBranch && r === 'owner') pg.push(['🏢', 'Kelola cabang', function () { DC.openBranch(); }]);
       if (oa) pg.push(['🛡️', r === 'owner' ? 'Kelola Pengguna' : 'Kelola Kurir', function () { $('btnUsers').click(); }]);
-      if (r === 'owner') {
+      if (r === 'owner' && !(DC.realRole && DC.realRole() === 'manager')) {
         pg.push(['⚙️', 'Pengaturan', function () { $('setMsg').textContent = ''; show('v-set'); }]);
         if (DC.openDev) pg.push(['🧰', 'Developer Options', function () { DC.openDev(); }]);
-        pg.push(['📜', 'Log Aktivitas', async function () { await DC.openOrders(); var b = $('btnOdLog'); if (b) b.click(); }]);
       }
+      if (r === 'owner') pg.push(['📜', 'Log Aktivitas', async function () { await DC.openOrders(); var b = $('btnOdLog'); if (b) b.click(); }]);
       grp('Pengaturan', pg);
     }
     var ak = [];
