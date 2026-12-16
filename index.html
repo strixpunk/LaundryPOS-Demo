@@ -270,7 +270,7 @@
     var b = $('roleBadge'); if (!b) return;
     var u = state && state.user, on = !!u;
     b.classList.toggle('hidden', !on);
-    if (on) { var r = u.role; b.className = 'rolebadge ' + r; b.textContent = r === 'owner' ? 'OWNER' : r === 'admin' ? 'ADMIN' : r === 'cs' ? 'CS' : r === 'kurir' ? 'KURIR' : String(r).toUpperCase(); }
+    if (on) { var r = u.role; b.className = 'rolebadge ' + r; var rr0 = (window.DC && window.DC.realRole) ? window.DC.realRole() : r; if (rr0 === 'developer' || rr0 === 'manager') { b.textContent = rr0.toUpperCase(); return; } b.textContent = r === 'owner' ? 'OWNER' : r === 'admin' ? 'ADMIN' : r === 'cs' ? 'CS' : r === 'kurir' ? 'KURIR' : String(r).toUpperCase(); }
   }
   document.getElementById('dcAiFab').onclick = function () { if (window.DC_AI) window.DC_AI(); };
   var WIDE_VIEWS = window.WIDE_VIEWS = ['v-ord', 'v-orddetail', 'v-cust', 'v-users', 'v-pkg', 'v-log', 'v-reqs', 'v-dsp'];
@@ -734,7 +734,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-F2';
+  var CLIENT_BUILD = '20261216-PK';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -783,9 +783,9 @@
 <script>
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
-  var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'KeuanganView', 'NavView', 'ThemeView'];
-  var V = window.DC_BUILD || '20261216-F2';
-  window.DC_BUILD_ID = '20261216-F2';
+  var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'KeuanganView', 'PkView', 'NavView', 'ThemeView'];
+  var V = window.DC_BUILD || '20261216-PK';
+  window.DC_BUILD_ID = '20261216-PK';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
