@@ -310,6 +310,11 @@
       <label for="odRsInput" id="odRsLabel">Alasan</label>
       <input id="odRsInput" type="text" maxlength="200">
     </div>
+    <div id="odRsXWrap" class="hidden">
+      <label for="odRsX" id="odRsXLabel"></label>
+      <input id="odRsX" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <select id="odRsXSel" class="hidden"></select>
+    </div>
     <div id="odRsAmtWrap" class="hidden">
       <label for="odRsAmt" id="odRsAmtLabel">Jumlah (Rp)</label>
       <input id="odRsAmt" type="text" inputmode="numeric">
@@ -1337,6 +1342,19 @@ dcModule('OrdersView', function () {
           });
         };
         box.appendChild(rb);
+        if (DC.realRole && DC.realRole() === 'developer') {
+          var pb = mk('button', 'dng', 'Hapus PERMANEN (Developer)'); pb.type = 'button'; pb.style.marginTop = '8px';
+          pb.onclick = function () {
+            askReason({
+              title: 'Hapus permanen', danger: true, needReason: true, label: 'Alasan hapus permanen', go: 'Hapus permanen',
+              text: 'Pesanan ' + o.order_code + ' beserta item, pembayaran, nota, tugas kurir, dan fotonya dihapus SELAMANYA dan tidak bisa dipulihkan. Salinan datanya hanya tersisa di Log Aktivitas. Ketik kode nota persis untuk konfirmasi.',
+              extra: { label: 'Ketik kode nota: ' + o.order_code, placeholder: o.order_code, required: true, need: 'Ketik kode nota persis untuk konfirmasi.' },
+              run: function (reason, amt, code) { return call('orders.purge', { order_id: o.order_id, confirm_code: code, reason: reason }); },
+              done: function () { filter = 'all'; $('odFilter').value = 'all'; DC.openOrders('Pesanan ' + o.order_code + ' dihapus permanen.'); }
+            });
+          };
+          box.appendChild(pb);
+        }
       }
     }
 
@@ -1583,6 +1601,17 @@ dcModule('OrdersView', function () {
           });
         }));
       }
+      var lo = (list || []).filter(function (x) { return x.order_id === o.order_id; })[0], ob = lo && lo.branch_id;
+      var tbs = DC.branchList ? DC.branchList().filter(function (b) { return b.branch_id !== ob; }) : [];
+      if (tbs.length) ctl.appendChild(smallBtn('Pindahkan ke cabang lain', function () {
+        askReason({
+          title: 'Pindahkan ke cabang lain', needReason: true, label: 'Alasan pemindahan', go: 'Pindahkan pesanan',
+          text: 'Pesanan ' + o.order_code + (ob && DC.bname ? ' (sekarang di ' + DC.bname(ob) + ')' : '') + ' beserta pembayarannya pindah ke cabang tujuan, dan pemasukannya ikut pindah di laporan. Kode nota tidak berubah. Tidak bisa dipindah selama tugas kurirnya masih berjalan; riwayat kurir lama tetap di cabang asal.',
+          extra: { label: 'Cabang tujuan', required: true, options: tbs.map(function (b) { return [b.branch_id, b.name]; }) },
+          run: function (reason, amt, to) { return call('orders.moveBranch', { order_id: o.order_id, to_branch: to, reason: reason }); },
+          done: function (data) { DC.openOrders('Pesanan ' + o.order_code + ' dipindah ke ' + (data.to_branch_name || 'cabang lain') + '.'); }
+        });
+      }));
       ctl.appendChild(smallBtn('Hapus pesanan', function () {
         askReason({
           title: 'Hapus pesanan', danger: true,
@@ -1909,6 +1938,13 @@ dcModule('OrdersView', function () {
     inp.type = field ? field.type : 'text'; inp.maxLength = field && field.max ? field.max : 200;
     inp.value = field && field.value ? field.value : '';
     $('odRsAmtWrap').classList.toggle('hidden', !o.amount);
+    var xw = $('odRsXWrap'), xi = $('odRsX'), xs = $('odRsXSel'); xw.classList.toggle('hidden', !o.extra);
+    if (o.extra) {
+      $('odRsXLabel').textContent = o.extra.label; xi.value = ''; xi.placeholder = o.extra.placeholder || '';
+      xs.innerHTML = '';
+      (o.extra.options || []).forEach(function (op) { var e = document.createElement('option'); e.value = op[0]; e.textContent = op[1]; xs.appendChild(e); });
+      xs.classList.toggle('hidden', !o.extra.options); xi.classList.toggle('hidden', !!o.extra.options);
+    }
     if (o.amount) { $('odRsAmtLabel').textContent = o.amount.label; $('odRsAmt').value = o.amount.value; }
     $('odRsMsg').textContent = '';
     var go = $('btnOdRsGo'); go.textContent = o.go || 'Lanjutkan'; go.classList.toggle('danger', !!o.danger);
@@ -1920,8 +1956,10 @@ dcModule('OrdersView', function () {
     var b = this, label = rs.go || 'Lanjutkan', reason = $('odRsInput').value.trim();
     $('odRsMsg').textContent = '';
     if (rs.needReason && reason.length < 3) { $('odRsMsg').textContent = 'Isi alasan (minimal 3 karakter).'; return; }
+    var xv = rs.extra ? (rs.extra.options ? $('odRsXSel').value : $('odRsX').value.trim()) : undefined;
+    if (rs.extra && rs.extra.required && !xv) { $('odRsMsg').textContent = rs.extra.need || 'Lengkapi isian di atas.'; return; }
     busy(b, true, 'Memproses...');
-    var r = await rs.run(reason, rs.amount ? Number(digits($('odRsAmt').value) || 0) : undefined);
+    var r = await rs.run(reason, rs.amount ? Number(digits($('odRsAmt').value) || 0) : undefined, xv);
     busy(b, false, label);
     if (!r.ok) { handleErr(r, 'odRsMsg'); return; }
     rs.done(r.data);

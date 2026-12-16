@@ -170,6 +170,8 @@ dcModule('ScopeView', function () {
 
   DC.scopeAll = function () { return isOwner() && S.scope === 'ALL'; };
   DC.bname = bname;
+  DC.branchList = function () { return actives().map(function (b) { return { branch_id: b.branch_id, name: b.name }; }); };
+  DC.myBranch = function () { return S.mine || ''; };
   DC.curBranch = function () { return showing(); };
   DC.scopePick = function (id) { return choose(id); };
   DC.refreshBranches = function () { S.logos = {}; return load(true); };
