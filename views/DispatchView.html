@@ -181,6 +181,42 @@ dcModule('DispatchView', function () {
     });
   }
 
+  var PM = { cash: 'Tunai', transfer: 'Transfer', qris: 'QRIS', split: 'Campuran' };
+  function pmName(m) { return PM[m] || m || ''; }
+  // ===== Pilih cara bayar saat serah ke pelanggan (tahap 102) =====
+  function askPay(t) {
+    return new Promise(function (resolve) {
+      var ov = mk('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;overflow:auto;padding:16px';
+      var box = mk('div', 'dsp-card'); box.style.cssText = 'max-width:460px;margin:24px auto;background:#fff'; ov.appendChild(box);
+      function end(v) { try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
+      function home() {
+        box.textContent = '';
+        box.appendChild(mk('div', 'dsp-sec', 'Pelanggan bayar pakai apa?'));
+        box.appendChild(mk('div', 'ln', t.order_code + ' · ' + (t.customer_name || '-')));
+        box.appendChild(mk('div', 'dsp-bill', 'Tagihan ' + rp(t.cash_due)));
+        [['cash', '💵 Tunai, uangnya saya terima'], ['transfer', '🏦 Transfer ke rekening outlet'], ['qris', '📱 QRIS (tunjukkan kode ke pelanggan)']].forEach(function (x) {
+          var b = mk('button', '', x[1]); b.style.cssText = 'display:block;width:100%;margin-top:8px';
+          b.onclick = function () { if (x[0] === 'qris') qris(); else if (confirm('Catat pembayaran ' + pmName(x[0]).toUpperCase() + ' ' + rp(t.cash_due) + '?')) end(x[0]); };
+          box.appendChild(b);
+        });
+        box.appendChild(mk('div', 'dsp-help', 'Admin akan melunasi dengan cara yang sama setelah mengecek.'));
+        var c = mk('button', 'ghost', 'Batal, belum bayar'); c.style.cssText = 'display:block;width:100%;margin-top:8px'; c.onclick = function () { end(null); }; box.appendChild(c);
+      }
+      async function qris() {
+        box.textContent = ''; box.appendChild(mk('div', 'dsp-sec', 'QRIS · ' + rp(t.cash_due)));
+        var w = mk('div', 'ln mut', 'Memuat kode QRIS…'); box.appendChild(w);
+        var r = await call('pay.qris', {}, { quiet: true }); w.textContent = '';
+        if (r.ok && r.data.image) {
+          var im = document.createElement('img'); im.src = r.data.image; im.alt = 'Kode QRIS'; im.style.cssText = 'width:100%;max-width:360px;display:block;margin:6px auto;background:#fff;border-radius:8px';
+          w.appendChild(im); w.appendChild(mk('div', 'dsp-help', 'Minta pelanggan scan, lalu tunggu sampai pembayaran berhasil di HP pelanggan.'));
+        } else w.appendChild(mk('div', 'dsp-lock', 'QRIS belum diatur oleh owner. Minta pelanggan bayar tunai atau transfer.'));
+        var ok = mk('button', '', 'Pelanggan sudah bayar QRIS'); ok.style.cssText = 'display:block;width:100%;margin-top:8px'; ok.onclick = function () { end('qris'); }; box.appendChild(ok);
+        var bk = mk('button', 'ghost', 'Kembali'); bk.style.cssText = 'display:block;width:100%;margin-top:8px'; bk.onclick = home; box.appendChild(bk);
+      }
+      home(); document.body.appendChild(ov);
+    });
+  }
+
   function taskCard(t, opt) {
     opt = opt || {};
     var c = mk('div', 'dsp-card' + (t.unclaimed_alert || t.needs_reassignment ? ' alert' : '') + (t.phase ? ' ' + t.phase : '') + (t.express ? ' exp' : '') + (!opt.board && t.lock_reason ? ' locked' : ''));
@@ -205,7 +241,11 @@ dcModule('DispatchView', function () {
       c.appendChild(mk('div', 'ln mut', 'Status: ' + (STL[t.status] || t.status) + (t.courier_name ? ' · ' + t.courier_name : '')));
       if (t.status !== 'tersedia' && t.status !== 'menunggu_timbang') { var pb = mk('button', 'ghost', '📷 Foto bukti'); pb.onclick = function () { showProof(t); }; c.appendChild(pb); }
     } else if (t.type === 'delivery') {
-      if (t.weighed) c.appendChild(mk('div', 'dsp-bill' + (t.paid ? ' ok' : ''), t.paid ? 'Harga ' + rp(t.total) + ' · LUNAS' : 'Tagih pelanggan: ' + rp(t.cash_due) + ' · BELUM LUNAS'));
+      if (t.weighed) {
+        if (t.paid) c.appendChild(mk('div', 'dsp-bill ok', 'Harga ' + rp(t.total) + ' · LUNAS' + (t.pay_method ? ' via ' + pmName(t.pay_method) : '') + ' · tidak perlu menagih'));
+        else if (t.courier_pay) c.appendChild(mk('div', 'dsp-bill', 'Kamu catat ' + pmName(t.courier_pay.method).toUpperCase() + ' ' + rp(t.courier_pay.amount) + ' · tunggu dilunasi admin'));
+        else c.appendChild(mk('div', 'dsp-bill', 'Tagih pelanggan: ' + rp(t.cash_due) + ' · BELUM LUNAS'));
+      }
       else c.appendChild(mk('div', 'ln mut', 'Harga muncul setelah ditimbang di outlet.'));
     }
     if (!opt.board && t.lock_reason) c.appendChild(mk('div', 'dsp-lock', '🔒 ' + t.lock_reason));
@@ -224,7 +264,9 @@ dcModule('DispatchView', function () {
     c.appendChild(mk('div', 'ln', t.order_code + ' · ' + (t.customer_name || '-')));
     c.appendChild(mk('div', 'ln mut', (t.items || '') + ' · batas antar: ' + hhmm(t.deadline)));
     if (t.courier_name) c.appendChild(mk('div', 'ln mut', 'Kurir: ' + t.courier_name));
-    if (!t.paid) c.appendChild(mk('div', 'ln mut', 'Belum lunas (diurus admin)'));
+    if (t.paid) c.appendChild(mk('div', 'ln mut', '✓ Lunas' + (t.pay_method ? ' via ' + pmName(t.pay_method) : '')));
+    else if (t.courier_pay) c.appendChild(mk('div', 'ln mut', 'Kurir catat ' + pmName(t.courier_pay.method).toUpperCase() + ' · menunggu dilunasi admin'));
+    else c.appendChild(mk('div', 'ln mut', 'Belum lunas (diurus admin)'));
     return c;
   }
   function trackList(host, arr, title) {
@@ -310,9 +352,8 @@ dcModule('DispatchView', function () {
             if (t.lock_reason) return;
             var p = { type: t.type, task_id: t.task_id, to: t.next };
             if (t.type === 'delivery' && t.next === 'diterima_pelanggan' && !t.paid && Number(t.cash_due) > 0) {
-              if (confirm('Pesanan BELUM LUNAS. Pelanggan membayar TUNAI ' + rp(t.cash_due) + ' kepada Anda?\n\nOK = ya, uang tunai saya terima\nBatal = tidak / bayar transfer')) p.pay_mode = 'cash';
-              else if (confirm('Pelanggan membayar lewat TRANSFER ke rekening outlet?\n\nOK = ya, transfer (admin akan mengecek)\nBatal = belum bayar, jangan selesaikan dulu')) p.pay_mode = 'transfer';
-              else return;
+              var pm = await askPay(t); if (!pm) return;
+              p.pay_mode = pm;
             } else if (!confirm(t.next_label + '?')) return;
             if (t.photo_required) {
               alert('Ambil foto bukti dulu.');
@@ -387,14 +428,14 @@ dcModule('DispatchView', function () {
     T.appendChild(mk('h3', 'dsp-h', '💵 Setoran kurir menunggu dicek (' + cs.pending_count + ') · tunai ' + rp(cs.pending_total)));
     cs.rows.forEach(function (x) {
       var c = mk('div', 'dsp-card alert');
-      c.appendChild(mk('div', 'ln', x.order_code + ' · ' + (x.customer_name || '-') + ' · ' + (x.method === 'cash' ? 'TUNAI' : 'TRANSFER') + ' ' + rp(x.amount)));
+      c.appendChild(mk('div', 'ln', x.order_code + ' · ' + (x.customer_name || '-') + ' · ' + (x.method === 'cash' ? 'TUNAI' : x.method === 'qris' ? 'QRIS' : 'TRANSFER') + ' ' + rp(x.amount)));
       c.appendChild(mk('div', 'ln mut', 'Kurir: ' + (x.courier_name || '-') + ' · ' + hhmm(x.collected_at)));
       c.appendChild(mk('div', 'dsp-help', x.method === 'cash' ? 'Isi jumlah uang yang benar-benar disetor kurir. Jumlah cocok = pesanan otomatis lunas. Beda = ditandai SELISIH untuk Owner.' : 'Cek mutasi rekening dulu. Isi jumlah transfer yang masuk. Cocok = pesanan otomatis lunas.'));
       var row = mk('div', 'dsp-row'), inp = mk('input'); inp.inputMode = 'numeric'; inp.placeholder = 'Jumlah diterima (Rp)'; inp.value = String(x.amount || 0);
       var b = mk('button', '', 'Konfirmasi');
       b.onclick = async function () {
         var v = String(inp.value).replace(/[^\d]/g, ''); if (!v) { alert('Isi jumlah yang diterima.'); return; }
-        if (!confirm('Konfirmasi ' + (x.method === 'cash' ? 'setoran tunai' : 'transfer') + ' ' + x.order_code + ' sebesar ' + rp(v) + '?')) return;
+        if (!confirm('Konfirmasi ' + (x.method === 'cash' ? 'setoran tunai' : x.method === 'qris' ? 'pembayaran QRIS' : 'transfer') + ' ' + x.order_code + ' sebesar ' + rp(v) + '?')) return;
         busy(b, true); var r = await call('dispatch.cashConfirm', { cash_id: x.cash_id, received_amount: v }); busy(b, false);
         if (!r.ok) { handleErr(r, 'dMsg'); return; } D.cash = r.data; dspPaint(); $('dMsg').textContent = Number(v) === Number(x.amount) ? 'Setoran dikonfirmasi, pesanan dilunasi.' : 'Jumlah berbeda: ditandai SELISIH, pesanan belum dilunasi.';
       };
@@ -536,6 +577,28 @@ dcModule('DispatchView', function () {
     fld(c3, 'window_min', 'Giliran kurir zona — pesanan biasa (menit)', cf.window_min, true, 'Contoh 10: selama 10 menit pertama hanya kurir zona itu yang bisa ambil; menit ke-11 terbuka untuk semua kurir.');
     fld(c3, 'window_express_min', 'Giliran kurir zona — pesanan Express (menit)', cf.window_express_min, true, 'Lebih singkat supaya Express cepat terambil. Contoh 3 menit.');
     fld(c3, 'alert_min', 'Peringatan ke Owner/Admin setelah (menit)', cf.alert_min, true, 'Dihitung sejak tugas terbuka untuk semua kurir. Contoh 5: kalau 5 menit kemudian belum ada yang ambil, muncul tanda merah + notifikasi di lonceng aplikasi supaya ditugaskan manual.');
+    if (state.user && state.user.role === 'owner') {
+      var cq = card('📱 Gambar QRIS', 'Ditunjukkan di HP kurir saat pelanggan memilih bayar QRIS. Unggah foto/screenshot kode QRIS outlet (JPG/PNG).');
+      var qv = mk('div', 'ln mut', 'Memuat…'); cq.appendChild(qv);
+      var qi = mk('input'); qi.type = 'file'; qi.accept = 'image/*'; cq.appendChild(qi);
+      var qd = mk('button', 'ghost', 'Hapus gambar QRIS'); cq.appendChild(qd);
+      var qshow = function (img) { qv.textContent = ''; if (img) { var im = document.createElement('img'); im.src = img; im.style.cssText = 'max-width:220px;display:block;margin:6px 0;border-radius:8px'; qv.appendChild(im); } else qv.appendChild(mk('span', '', 'Belum ada gambar QRIS.')); qd.disabled = !img; };
+      call('pay.qris', {}, { quiet: true }).then(function (r) { qshow(r.ok ? r.data.image : ''); });
+      qi.onchange = function () {
+        var f = qi.files && qi.files[0]; if (!f) return;
+        var u = URL.createObjectURL(f), im = new Image();
+        im.onload = async function () {
+          var sc = Math.min(1, 1000 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+          var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
+          var data = cv.toDataURL('image/png'), q = 0.92;
+          while (data.length > 560000 && q > 0.4) { data = cv.toDataURL('image/jpeg', q); q -= 0.1; }
+          var r = await call('pay.qrisSave', { image: data });
+          qi.value = ''; if (!r.ok) { handleErr(r, 'dMsg'); return; } qshow(r.data.image); $('dMsg').textContent = 'Gambar QRIS tersimpan.';
+        };
+        im.src = u;
+      };
+      qd.onclick = async function () { if (!confirm('Hapus gambar QRIS?')) return; var r = await call('pay.qrisSave', { image: '' }); if (!r.ok) { handleErr(r, 'dMsg'); return; } qshow(''); };
+    }
     var gb = mk('button', '', 'Simpan pengaturan'); G.appendChild(gb);
     gb.onclick = async function () {
       var p = {};

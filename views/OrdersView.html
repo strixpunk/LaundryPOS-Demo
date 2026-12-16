@@ -1,4 +1,15 @@
 <style>
+.cpay{display:inline-block;font-weight:800;font-size:12.5px;padding:5px 10px;border-radius:999px;background:#fff1d6;color:#8a4b00;border:1.5px solid #f0a020;animation:cpayPulse 1.6s ease-in-out infinite}
+.cpay.qris,.cpay.transfer{background:#e6f0ff;color:#123f8a;border-color:#4d86e8;animation-name:cpayPulseB}
+@keyframes cpayPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,160,32,.55)}50%{box-shadow:0 0 0 7px rgba(240,160,32,0)}}
+@keyframes cpayPulseB{0%,100%{box-shadow:0 0 0 0 rgba(77,134,232,.5)}50%{box-shadow:0 0 0 7px rgba(77,134,232,0)}}
+@media (prefers-reduced-motion:reduce){.cpay{animation:none}}
+.cpaybox{margin:8px 0;padding:10px 12px;border-radius:12px;background:#fff7e8;border:1.5px solid #f0c070;font-size:14px;line-height:1.45}
+.rsnov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.rsnov .bx{background:#fff;border-radius:16px;padding:18px;max-width:440px;width:100%}
+.rsnov textarea{width:100%;min-height:80px;box-sizing:border-box;margin:8px 0;padding:10px;border-radius:10px;border:1.5px solid #d8ece8;font:inherit}
+.rsnov .act{display:flex;gap:8px;justify-content:flex-end}
+
   .cname { font-size:22px; font-weight:800; line-height:1.25; display:block; margin:2px 0; }
   .wacopy { background:none; border:0; padding:2px 0; margin:0; font:inherit; font-weight:700; color:var(--brand); cursor:pointer; text-align:left; width:auto; box-shadow:none; }
   .waic{display:inline-flex;vertical-align:-3px;margin-right:5px}.waic svg{display:block}
@@ -772,6 +783,10 @@ dcModule('OrdersView', function () {
         else chips.appendChild(mk('span', 'ocour', '🛵 Diambil ' + (cr.name || 'kurir') + ' · ' + jt));
       }
       if (needWeigh(o)) chips.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
+      if (o.courier_pay && o.payment_status !== 'lunas' && o.status !== 'Dibatalkan') {
+        var cpm = o.courier_pay.method;
+        chips.appendChild(mk('span', 'cpay ' + cpm, (cpm === 'cash' ? '💵 Kurir terima TUNAI ' : cpm === 'qris' ? '📱 Pelanggan bayar QRIS ' : '🏦 Pelanggan bayar TRANSFER ') + rp(o.courier_pay.amount) + ' · lunasi'));
+      }
       var canRecv = DC.isEditor() && waitRecv(o) && o.status !== 'Dibatalkan' && filter !== 'deleted';
       if (canRecv) chips.appendChild(mk('span', 'recvnote', '⏳ Menunggu barang diterima di outlet'));
       if (chips.childNodes.length) row.appendChild(chips);
@@ -1003,6 +1018,23 @@ dcModule('OrdersView', function () {
     return L.join('\n');
   }
   DC.buildReport = buildReport;
+
+  var PMN = { cash: 'TUNAI', transfer: 'TRANSFER', qris: 'QRIS', split: 'CAMPURAN' };
+  // Popup alasan wajib (tahap 102). Hasil: teks alasan, atau null bila dibatalkan.
+  function askPayReason(title, msg) {
+    return new Promise(function (resolve) {
+      var ov = mk('div', 'rsnov'), bx = mk('div', 'bx'); ov.appendChild(bx);
+      bx.appendChild(mk('h3', '', title)); bx.appendChild(mk('div', 'muted', msg));
+      var ta = document.createElement('textarea'); ta.maxLength = 200; ta.placeholder = 'Contoh: pelanggan minta bayar transfer lewat CS'; bx.appendChild(ta);
+      var er = mk('div', 'muted'); bx.appendChild(er);
+      var act = mk('div', 'act'), no = mk('button', 'ghost', 'Batal'), ok = mk('button', '', 'Kirim alasan & lunasi'); no.type = ok.type = 'button';
+      act.appendChild(no); act.appendChild(ok); bx.appendChild(act);
+      function end(v) { try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
+      no.onclick = function () { end(null); };
+      ok.onclick = function () { var v = ta.value.trim(); if (v.length < 5) { er.textContent = 'Alasan minimal 5 huruf.'; ta.focus(); return; } end(v); };
+      document.body.appendChild(ov); setTimeout(function () { ta.focus(); }, 50);
+    });
+  }
 
   // ================= WIDGET METODE BAYAR (satu metode atau campuran) =================
   function payWidget(parent, total) {
@@ -1284,12 +1316,23 @@ dcModule('OrdersView', function () {
           box.appendChild(mk('div', 'muted', 'Tombol lunas muncul setelah pesanan ditimbang.'));
         } else {
           box.appendChild(mk('div', 'muted', 'Pastikan timbangan sudah final. Setelah lunas, perubahan oleh Admin perlu izin Owner.'));
+          var cp = d.courier_pay;
+          if (cp) {
+            box.appendChild(mk('div', 'cpaybox', (cp.method === 'cash' ? '💵 ' : cp.method === 'qris' ? '📱 ' : '🏦 ') + (cp.courier_name || 'Kurir') + ' mencatat pembayaran ' + PMN[cp.method] + ' ' + rp(cp.amount) + '.'
+              + (cp.method === 'cash' ? ' Lunasi TUNAI setelah uang diterima dari kurir.' : ' Cek mutasi dulu, lalu lunasi.') + ' Metode lain wajib alasan (dikirim ke Owner).'));
+          }
           var pw2 = payWidget(box, o.total);
+          if (cp) pw2.select.value = cp.method;
           var btn = mk('button', '', 'Tandai Lunas'); btn.type = 'button';
           var armed = false, timer = null;
           btn.onclick = async function () {
             var g = pw2.get();
             if (g.error) { $('odDMsg').textContent = g.error; return; }
+            if (cp && (g.payload.split || g.payload.method !== cp.method)) {
+              var why = await askPayReason('Metode beda dari catatan kurir', 'Kurir mencatat ' + PMN[cp.method] + '. Kamu memilih ' + (g.payload.split ? 'CAMPURAN' : PMN[g.payload.method]) + '. Tulis alasannya. Alasan dikirim ke Owner.');
+              if (!why) return;
+              g.payload.reason = why; armed = true;
+            }
             if (!armed) {
               armed = true; btn.textContent = 'Klik lagi untuk konfirmasi lunas';
               timer = setTimeout(function () { armed = false; btn.textContent = 'Tandai Lunas'; }, 5000);
@@ -1297,6 +1340,13 @@ dcModule('OrdersView', function () {
             }
             clearTimeout(timer); busy(btn, true, 'Memproses...');
             var r = await call('payments.markPaid', Object.assign({ order_id: o.order_id }, g.payload));
+            if (!r.ok && r.error.code === 'REASON_REQUIRED') {
+              busy(btn, false, 'Tandai Lunas');
+              var why2 = await askPayReason('Metode beda dari catatan kurir', r.error.message);
+              if (!why2) { armed = false; return; }
+              busy(btn, true, 'Memproses...');
+              r = await call('payments.markPaid', Object.assign({ order_id: o.order_id, reason: why2 }, g.payload));
+            }
             if (!r.ok) { busy(btn, false, 'Tandai Lunas'); armed = false; handleErr(r, 'odDMsg'); return; }
             DC.showDetail(r.data, 'Pembayaran lunas dicatat. Nota dibuat otomatis di bawah.');
           };
