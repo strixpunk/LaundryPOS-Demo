@@ -42,6 +42,9 @@
 #dcBr .cur{background:#e2f2ef;border:1.5px solid #b9e0d8;border-radius:14px;padding:10px 12px;font-size:14px;margin:6px 0 10px}
 #dcBr .pill.off{background:#eee;color:#777}#dcBr .pill.on{background:#dcf5e6;color:#17683f}#dcBr .pill.cur2{background:#0f4c4a;color:#fff}
 #dcBr .row select{width:auto;max-width:48%;padding:6px;font-size:13px}
+#dcBr .row.u{flex-direction:column;align-items:stretch;gap:6px}
+#dcBr .row.u .tx{flex:none;width:100%}
+#dcBr .row.u select{width:100%!important;max-width:100%!important;padding:9px;font-size:15px}
 <script>
 dcModule('BranchView', function () {
   var ov = mk('div'); ov.id = 'dcBrOv'; var root = mk('div'); root.id = 'dcBr'; ov.appendChild(root); document.body.appendChild(ov);
@@ -104,7 +107,7 @@ dcModule('BranchView', function () {
     var c = card('Pengguna per cabang', 'Pindahkan user ke cabang lain. Kurir yang masih punya tugas aktif tidak bisa dipindah.');
     S.users.forEach(function (u) {
       if (u.role === 'owner') return;
-      var r = mk('div', 'row'), t = mk('div', 'tx'); t.appendChild(mk('b', '', u.full_name || u.username)); t.appendChild(mk('small', '', (ROLE[u.role] || u.role) + ' · ' + u.username + (u.is_active ? '' : ' · nonaktif')));
+      var r = mk('div', 'row u'), t = mk('div', 'tx'); t.appendChild(mk('b', '', u.full_name || u.username)); t.appendChild(mk('small', '', (ROLE[u.role] || u.role) + ' · ' + u.username + (u.is_active ? '' : ' · nonaktif')));
       r.appendChild(t);
       var s = document.createElement('select');
       S.br.filter(function (b) { return b.is_active || b.branch_id === u.branch_id; }).forEach(function (b) { var o = document.createElement('option'); o.value = b.branch_id; o.textContent = b.name; if (b.branch_id === u.branch_id) o.selected = true; s.appendChild(o); });

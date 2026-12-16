@@ -135,6 +135,52 @@ dcModule('DispatchView', function () {
   function link(txt, href) { var a = mk('a', '', txt); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
 
   // ---------- kartu tugas (dipakai kurir & admin) ----------
+
+  // ===== Foto bukti (tahap 1B): ambil dari kamera, kecilkan di HP (~100 KB), ambil GPS bila ada =====
+  function takePhoto() {
+    return new Promise(function (resolve) {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+      inp.style.display = 'none'; document.body.appendChild(inp);
+      var done = false; function fin(v) { if (done) return; done = true; try { document.body.removeChild(inp); } catch (e) {} resolve(v); }
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) { fin(null); return; }
+        var gps = { lat: '', lng: '' };
+        var gp = new Promise(function (ok) { try { navigator.geolocation.getCurrentPosition(function (g) { gps.lat = String(g.coords.latitude.toFixed(6)); gps.lng = String(g.coords.longitude.toFixed(6)); ok(); }, function () { ok(); }, { timeout: 4000, maximumAge: 60000 }); } catch (e) { ok(); } });
+        var url = URL.createObjectURL(f), im = new Image();
+        im.onload = function () {
+          var sc = Math.min(1, 800 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+          var q = 0.65, d = cv.toDataURL('image/jpeg', q);
+          while (d.length > 140000 && q > 0.3) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+          gp.then(function () { fin({ photo: d, lat: gps.lat, lng: gps.lng }); });
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); fin(null); };
+        im.src = url;
+      };
+      inp.addEventListener('cancel', function () { fin(null); });
+      inp.click();
+    });
+  }
+  function showProof(t) {
+    var ov = mk('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow:auto;padding:16px';
+    var box = mk('div', 'dsp-card'); box.style.cssText = 'max-width:520px;margin:0 auto;background:#fff'; ov.appendChild(box);
+    box.appendChild(mk('div', 'ln', 'Foto bukti ' + t.order_code + ' · ' + (t.type === 'pickup' ? 'jemput' : 'antar')));
+    var body = mk('div', 'ln mut', 'Memuat…'); box.appendChild(body);
+    var x = mk('button', '', 'Tutup'); x.onclick = function () { document.body.removeChild(ov); }; box.appendChild(x);
+    document.body.appendChild(ov);
+    call('dispatch.proof', { task_id: t.task_id }).then(function (r) {
+      body.textContent = '';
+      if (!r.ok) { body.textContent = 'Gagal memuat foto.'; return; }
+      if (!r.data.photos.length) { body.textContent = 'Belum ada foto (atau sudah dihapus, foto disimpan ' + r.data.keep_days + ' hari).'; return; }
+      r.data.photos.forEach(function (f) {
+        var im = document.createElement('img'); im.src = 'data:image/jpeg;base64,' + f.photo; im.style.cssText = 'width:100%;border-radius:8px;margin:8px 0 2px';
+        body.appendChild(im);
+        body.appendChild(mk('div', 'ln mut', hhmm(f.at) + (f.lat ? ' · GPS ' + f.lat + ', ' + f.lng : ' · tanpa GPS')));
+      });
+    });
+  }
+
   function taskCard(t, opt) {
     opt = opt || {};
     var c = mk('div', 'dsp-card' + (t.unclaimed_alert || t.needs_reassignment ? ' alert' : '') + (t.phase ? ' ' + t.phase : '') + (t.express ? ' exp' : '') + (!opt.board && t.lock_reason ? ' locked' : ''));
@@ -157,6 +203,7 @@ dcModule('DispatchView', function () {
     if (t.order_notes) c.appendChild(mk('div', 'ln mut', 'Catatan: ' + t.order_notes));
     if (opt.board) {
       c.appendChild(mk('div', 'ln mut', 'Status: ' + (STL[t.status] || t.status) + (t.courier_name ? ' · ' + t.courier_name : '')));
+      if (t.status !== 'tersedia' && t.status !== 'menunggu_timbang') { var pb = mk('button', 'ghost', '📷 Foto bukti'); pb.onclick = function () { showProof(t); }; c.appendChild(pb); }
     } else if (t.type === 'delivery') {
       if (t.weighed) c.appendChild(mk('div', 'dsp-bill' + (t.paid ? ' ok' : ''), t.paid ? 'Harga ' + rp(t.total) + ' · LUNAS' : 'Tagih pelanggan: ' + rp(t.cash_due) + ' · BELUM LUNAS'));
       else c.appendChild(mk('div', 'ln mut', 'Harga muncul setelah ditimbang di outlet.'));
@@ -259,7 +306,7 @@ dcModule('DispatchView', function () {
         if (t.next) {
           var b = mk('button', '', t.next_label);
           if (t.lock_reason) b.disabled = true;
-          b.onclick = function () {
+          b.onclick = async function () {
             if (t.lock_reason) return;
             var p = { type: t.type, task_id: t.task_id, to: t.next };
             if (t.type === 'delivery' && t.next === 'diterima_pelanggan' && !t.paid && Number(t.cash_due) > 0) {
@@ -267,6 +314,11 @@ dcModule('DispatchView', function () {
               else if (confirm('Pelanggan membayar lewat TRANSFER ke rekening outlet?\n\nOK = ya, transfer (admin akan mengecek)\nBatal = belum bayar, jangan selesaikan dulu')) p.pay_mode = 'transfer';
               else return;
             } else if (!confirm(t.next_label + '?')) return;
+            if (t.photo_required) {
+              alert('Ambil foto bukti dulu.');
+              var ph = await takePhoto(); if (!ph) { $('kMsg').textContent = 'Foto belum diambil, langkah dibatalkan.'; return; }
+              p.photo = ph.photo; p.lat = ph.lat; p.lng = ph.lng;
+            }
             kurAct(b, 'courier.advance', p);
           };
           c.appendChild(b);
