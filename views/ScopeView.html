@@ -173,7 +173,7 @@ dcModule('ScopeView', function () {
   DC.branchList = function () { return actives().map(function (b) { return { branch_id: b.branch_id, name: b.name }; }); };
   DC.myBranch = function () { return S.mine || ''; };
   DC.curBranch = function () { return showing(); };
-  DC.scopePick = function (id) { return choose(id); };
+  DC.scopePick = function (id, after) { S.after = after || null; return choose(id); };
   DC.refreshBranches = function () { S.logos = {}; return load(true); };
   DC.branchLogo = function (id) { return S.logos[id] || ''; };
 

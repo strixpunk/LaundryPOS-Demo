@@ -97,6 +97,7 @@ dcModule('NavView', function () {
       if (ab) kl.push(['🕘', 'Absen', function () { DC.openAbsen(); }, info.attBadge || (info.attTodo ? '!' : 0)]);
       grp('Pekerjaan', kl);
     } else {
+      if (DC.openPk && DC.realRole && DC.realRole() === 'developer') grp('Developer', [['🧰', 'Pusat Kontrol', function () { DC.openPk(); }]]);
       var op = [];
       if (DC.canSee && DC.canSee()) op.push(['🧺', 'Pesanan', function () { DC.openOrders(); }]);
       if (DC.openCust) op.push(['👥', 'Pelanggan', function () { DC.openCust(); }]);
