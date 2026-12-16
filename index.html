@@ -217,9 +217,13 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
       <label for="fRole">Peran</label>
       <select id="fRole"></select>
     </div>
+    <div id="fBr1Wrap" class="hidden">
+      <label for="fBr1">Cabang tempat bekerja</label>
+      <select id="fBr1"></select>
+    </div>
     <div id="fBrWrap" class="hidden">
-      <label>Cabang yang dikelola Manager</label>
-      <div class="muted" style="font-size:12px;margin:-2px 0 6px">Cabang utama = cabang aktif saat akun dibuat. Centang cabang tambahan.</div>
+      <label>Cabang yang dipegang Manager</label>
+      <div class="muted" style="font-size:12px;margin:-2px 0 6px">Boleh lebih dari satu. Centang minimal satu cabang.</div>
       <div id="fBrList"></div>
     </div>
     <button id="btnFormSave">Simpan</button>
@@ -439,7 +443,7 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
   // Menu utama: tiap tombol dijadikan ubin berwarna beserta ikon (penanganan klik tetap milik tombol aslinya).
   var TILE = {
     'Pesanan': ['t-ord', '🧺', 'Daftar, timbang, bayar, selesai'], 'Pelanggan': ['t-cust', '👥', 'Data & riwayat'],
-    'Kelola Pengguna': ['t-usr', '🛡️', 'Akun Admin, CS, Kurir'], 'Kelola Kurir': ['t-usr', '🛡️', 'Akun kurir'],
+    'Kelola Pengguna': ['t-usr', '🛡️', 'Akun Admin & Kurir per cabang'], 'Kelola Kurir': ['t-usr', '🛡️', 'Akun kurir'],
     'Pengaturan': ['t-set', '⚙️', 'Paket, tarif, bisnis'], 'Dispatch Kurir': ['t-usr', '🛵', 'Tugas, zona & komisi'], 'Ganti password': ['t-pw', '🔑', ''], 'Keluar': ['t-out', '🚪', '']
   };
   function decorateHome() {
@@ -529,7 +533,8 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
 
   async function openUsers(msg) {
     $('uTitle').textContent = state.user.role === 'owner' ? 'Pengguna' : 'Kurir';
-    $('uMsg').textContent = msg || '';
+    $('uMsg').textContent = msg || ''; brAll = [];
+    $('btnAddUser').classList.toggle('hidden', !canManageUsers());
     showLoading($('uList'));
     show('v-users');
     var r = await call('users.list');
@@ -547,7 +552,8 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
       var left = mk('div');
       left.appendChild(mk('strong', '', u.full_name));
       left.appendChild(mk('div', 'muted', '@' + u.username + (u.whatsapp ? ' · ' + u.whatsapp : '')));
-      if (u.role === 'manager' && u.branch_ids && u.branch_ids.length) { loadBr().then(function () { var d = mk('div', 'muted', 'Cabang: ' + u.branch_ids.map(brName).join(', ')); left.appendChild(d); }); }
+      if (u.role === 'manager' && u.branch_ids && u.branch_ids.length) left.appendChild(mk('div', 'muted', 'Cabang: ' + u.branch_ids.map(function (x) { return (window.DC && DC.bname && DC.bname(x)) || x; }).join(', ')));
+      else if ((u.role === 'admin' || u.role === 'kurir' || u.role === 'cs') && u.branch_id) left.appendChild(mk('div', 'muted', 'Cabang: ' + (u.branch_name || u.branch_id)));
       var right = mk('div');
       right.appendChild(mk('span', 'pill', ROLE[u.role] || u.role));
       right.appendChild(mk('span', 'pill ' + (u.is_active ? 'ok' : 'bad'), u.is_active ? 'Aktif' : 'Nonaktif'));
@@ -556,7 +562,7 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
 
       if (u.user_id === state.user.user_id) {
         row.appendChild(mk('div', 'muted', 'Akun Anda'));
-      } else {
+      } else if (canManageUsers() && rank(u.role) < rank(window.DC.realRole())) {
         var acts = mk('div', 'acts');
         acts.appendChild(smallBtn('Edit', function () { openForm('edit', u); }));
         acts.appendChild(smallBtn(u.is_active ? 'Nonaktifkan' : 'Aktifkan', function () { askToggle(u); }));
@@ -580,12 +586,15 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
     $('fRoleWrap').classList.toggle('hidden', mode !== 'create');
     var sel = $('fRole'); sel.textContent = '';
     var rr = window.DC.realRole();
-    (rr === 'developer' ? ['kurir', 'cs', 'admin', 'manager', 'owner'] : rr === 'owner' ? ['kurir', 'cs', 'admin', 'manager'] : state.user.role === 'owner' ? ['kurir', 'cs', 'admin'] : ['kurir']).forEach(function (r) {
+    (rr === 'developer' ? ['kurir', 'admin', 'manager', 'owner'] : rr === 'owner' ? ['kurir', 'admin', 'manager'] : ['kurir', 'admin']).forEach(function (r) {
       var o = document.createElement('option'); o.value = r; o.textContent = ROLE[r]; sel.appendChild(o);
     });
     sel.onchange = function () { paintBr(); };
     form.brPick = (u && u.role === 'manager') ? (u.branch_ids || []).slice() : [];
     form.role = u ? u.role : null;
+    var cur = (window.DC && DC.scopeAll && !DC.scopeAll() && DC.curBranch) ? DC.curBranch() : '';
+    form.br1 = u ? (u.branch_id || '') : cur;
+    if (!u && cur && form.brPick.indexOf(cur) < 0) form.brPick.push(cur);
     paintBr();
     $('msgForm').textContent = '';
     show('v-form');
@@ -594,13 +603,25 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
   var brAll = [];
   async function loadBr() { if (brAll.length) return; var r = await call('branch.list', {}, { quiet: true }); if (r.ok) brAll = r.data.branches || []; }
   function brName(id) { for (var i = 0; i < brAll.length; i++) if (brAll[i].branch_id === id) return brAll[i].name; return id; }
+  function rank(r) { return { developer: 5, owner: 4, manager: 3, admin: 2, cs: 2, kurir: 1 }[r] || 0; }
+  function canManageUsers() { var rr = window.DC && DC.realRole ? DC.realRole() : state.user.role; return rr === 'developer' || rr === 'owner' || rr === 'manager'; }
+  function formRole() { return form.mode === 'create' ? $('fRole').value : form.role; }
   async function paintBr() {
     var rr = window.DC.realRole(), can = rr === 'owner' || rr === 'developer';
-    var role = form.mode === 'create' ? $('fRole').value : form.role;
+    var role = formRole();
+    var one = role === 'admin' || role === 'kurir' || role === 'cs';
+    $('fBr1Wrap').classList.toggle('hidden', !one);
     var show_ = can && role === 'manager';
     $('fBrWrap').classList.toggle('hidden', !show_);
-    if (!show_) return;
+    if (!one && !show_) return;
     await loadBr();
+    if (one) {
+      var s1 = $('fBr1'); s1.textContent = '';
+      var o0 = document.createElement('option'); o0.value = ''; o0.textContent = '— pilih cabang —'; s1.appendChild(o0);
+      brAll.forEach(function (b) { if (!b.is_active && b.branch_id !== form.br1) return; var o = document.createElement('option'); o.value = b.branch_id; o.textContent = b.name + (b.is_active ? '' : ' (nonaktif)'); s1.appendChild(o); });
+      s1.value = form.br1 || ''; s1.onchange = function () { form.br1 = s1.value; };
+      return;
+    }
     var box = $('fBrList'); box.textContent = '';
     brAll.forEach(function (b) {
       var l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:500';
@@ -614,19 +635,23 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
   $('btnFormSave').onclick = async function () {
     var b = this; $('msgForm').textContent = '';
     busy(b, true, 'Menyimpan...');
-    var r;
+    var r, role = formRole(), rr = window.DC.realRole(), q = { full_name: $('fName').value, whatsapp: $('fWa').value };
+    if (role === 'admin' || role === 'kurir' || role === 'cs') {
+      if (!$('fBr1').value) { busy(b, false, 'Simpan'); $('msgForm').textContent = 'Pilih cabang tempat akun ini bekerja.'; return; }
+      q.branch_id = $('fBr1').value;
+    } else if (role === 'manager' && (rr === 'owner' || rr === 'developer')) {
+      if (!form.brPick.length) { busy(b, false, 'Simpan'); $('msgForm').textContent = 'Centang minimal satu cabang untuk Manager.'; return; }
+      q.branch_ids = form.brPick.slice();
+    }
     if (form.mode === 'create') {
-      r = await call('users.create', { username: $('fUser').value, full_name: $('fName').value, whatsapp: $('fWa').value, role: $('fRole').value });
+      q.username = $('fUser').value; q.role = role;
+      r = await call('users.create', q);
     } else {
-      r = await call('users.update', { user_id: form.id, full_name: $('fName').value, whatsapp: $('fWa').value });
+      q.user_id = form.id;
+      r = await call('users.update', q);
     }
     busy(b, false, 'Simpan');
     if (!r.ok) { handleErr(r, 'msgForm'); return; }
-    var rr = window.DC.realRole(), tid = form.mode === 'create' ? r.data.user_id : form.id, isMgr = form.mode === 'create' ? $('fRole').value === 'manager' : form.role === 'manager';
-    if (isMgr && (rr === 'owner' || rr === 'developer')) {
-      var r2 = await call('users.setBranches', { user_id: tid, branch_ids: form.brPick || [] });
-      if (!r2.ok) { if (form.mode === 'create') { showResult('Akun dibuat, tapi cabang gagal disimpan: ' + r2.error.message, r.data.username, r.data.temp_password); return; } handleErr(r2, 'msgForm'); return; }
-    }
     if (form.mode === 'create') showResult('Akun berhasil dibuat', r.data.username, r.data.temp_password);
     else openUsers('Perubahan disimpan.');
   };
@@ -752,7 +777,7 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261216-FX';
+  var CLIENT_BUILD = '20261216-AK';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -802,8 +827,8 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'KeuanganView', 'PkView', 'NavView', 'ThemeView', 'ShellView'];
-  var V = window.DC_BUILD || '20261216-FX';
-  window.DC_BUILD_ID = '20261216-FX';
+  var V = window.DC_BUILD || '20261216-AK';
+  window.DC_BUILD_ID = '20261216-AK';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
