@@ -250,6 +250,27 @@ dcModule('NavView', function () {
     };
     row.appendChild(cb); row.appendChild(go); hc.appendChild(row); hc.appendChild(ms);
   };
+  // popup umum berpassword Developer (dipakai Pulihkan backup di Pusat Kontrol)
+  DC.pwPopup = function (o) {
+    hc.textContent = ''; hc.appendChild(mk('h3', '', o.title || 'Konfirmasi'));
+    if (o.warn) hc.appendChild(mk('div', 'w', o.warn));
+    if (o.body) o.body(hc);
+    hc.appendChild(mk('label', '', 'Password Developer'));
+    var pw = mk('input'); pw.type = 'password'; pw.autocomplete = 'current-password'; pw.placeholder = 'Ketik password akun Developer'; hc.appendChild(pw);
+    var ms = mk('div', 'ms'), row = mk('div', 'row');
+    var cb = mk('button', 'ghost', 'Batal'); cb.type = 'button'; cb.onclick = hcClose;
+    var go = mk('button', 'red', o.ok || 'Lanjut'); go.type = 'button';
+    go.onclick = async function () {
+      ms.textContent = '';
+      if (!pw.value) { ms.textContent = 'Ketik password Developer.'; return; }
+      if (o.confirm && !confirm(o.confirm)) return;
+      busy(go, true); var x = await o.run(pw.value); busy(go, false); pw.value = '';
+      if (!x || !x.ok) { ms.textContent = (x && x.error && x.error.message) || 'Gagal.'; return; }
+      hcClose(); if (o.done) o.done(x);
+    };
+    row.appendChild(cb); row.appendChild(go); hc.appendChild(row); hc.appendChild(ms);
+    hc.classList.add('on'); hcOv.classList.add('on'); setTimeout(function () { try { pw.focus(); } catch (e) {} }, 50);
+  };
   paintHam();
 
   // ---------- Bantuan: panduan PDF per peran (isi diambil dari server sesuai peran) ----------

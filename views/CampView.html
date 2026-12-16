@@ -11,7 +11,7 @@
 #dcCp .card h3{margin:0 0 4px;font-size:16px;color:#0f4c4a}
 #dcCp .sub{font-size:12.5px;color:#75968f;line-height:1.5;margin:2px 0 8px}
 #dcCp label{display:block;font-weight:700;font-size:13px;margin-top:10px;color:#0f4c4a}
-#dcCp input{padding:10px;border:1.5px solid #d8ece8;border-radius:10px;font-size:15px;min-width:0;box-sizing:border-box;width:100%}
+#dcCp input,#dcCp select.cbr{padding:10px;border:1.5px solid #d8ece8;border-radius:10px;font-size:15px;min-width:0;box-sizing:border-box;width:100%}
 #dcCp .flt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #dcCp .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 #dcCp .chips button,#dcCp .sv{border:0;border-radius:10px;padding:10px 14px;font-weight:700;background:#e0efec;color:#56756e}
@@ -34,6 +34,7 @@
 #dcCp .tb{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}#dcCp .tb th,#dcCp .tb td{padding:6px 4px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}#dcCp .tb th:first-child,#dcCp .tb td:first-child{text-align:left}#dcCp .sc{background:#e9f5f3;border-radius:12px;padding:8px 12px;margin:8px 0;font-weight:700;color:#0f4c4a}
 #dcCp .mut{font-size:12.5px;color:#75968f;margin-top:6px;line-height:1.5}
 #dcCp .er3{display:grid;grid-template-columns:70px 70px 1fr 42px;gap:6px;margin-top:6px;align-items:center}
+#dcCp .er3 select.cbr{grid-column:1/-1;margin-top:0;background:#fff;font-family:inherit}
 #dcCp .er3 button{padding:10px 0;border:0;border-radius:10px;background:#f4dcdc;color:#a52a24;font-weight:800}
 @media (min-width:760px){#dcCp{padding:20px 24px 90px}#dcCp .card{padding:18px}}
 </style>
@@ -100,7 +101,7 @@ dcModule('CampView', function () {
   function editor(host) {
     var c = mk('div', 'card'); c.appendChild(mk('h3', '', 'Daftar kampanye (hanya owner)'));
     c.appendChild(mk('div', 'sub', 'Kode dan emoji harus sama dengan yang dipasang di website (parameter ?src= dan emoji di pesan WhatsApp). Emoji tidak boleh sama antar kampanye. Mengubah nama atau emoji tidak mengubah pesanan lama, hanya cara menampilkannya.'));
-    if (!S.edit) S.edit = (S.data.campaigns || []).map(function (x) { return { code: x.code, emoji: x.emoji, name: x.name }; });
+    if (!S.edit) S.edit = (S.data.campaigns || []).map(function (x) { return { code: x.code, emoji: x.emoji, name: x.name, branch_id: x.branch_id || '' }; });
     var list = mk('div'); c.appendChild(list);
     function draw() {
       list.innerHTML = '';
@@ -109,8 +110,15 @@ dcModule('CampView', function () {
         var a = document.createElement('input'); a.value = x.code; a.placeholder = 'Kode'; a.maxLength = 8; a.oninput = function () { x.code = a.value; };
         var b = document.createElement('input'); b.value = x.emoji; b.placeholder = 'Emoji'; b.maxLength = 8; b.oninput = function () { x.emoji = b.value; };
         var n = document.createElement('input'); n.value = x.name; n.placeholder = 'Nama kampanye'; n.maxLength = 40; n.oninput = function () { x.name = n.value; };
-        var d = mk('button', '', '✕'); d.type = 'button'; d.onclick = function () { S.edit.splice(i, 1); draw(); };
-        r.appendChild(a); r.appendChild(b); r.appendChild(n); r.appendChild(d); list.appendChild(r);
+        var d = mk('button', '', '✕'); d.type = 'button'; d.setAttribute('aria-label', 'Hapus kampanye'); d.onclick = function () { S.edit.splice(i, 1); draw(); };
+        r.appendChild(a); r.appendChild(b); r.appendChild(n); r.appendChild(d);
+        var bl = DC.branchList ? DC.branchList() : [];
+        if (bl.length > 1 || x.branch_id) {
+          var bs = document.createElement('select'); bs.className = 'cbr'; bs.setAttribute('aria-label', 'Cabang kampanye');
+          [['', 'Semua cabang']].concat(bl.map(function (q) { return [q.branch_id, 'Khusus ' + q.name]; })).forEach(function (q) { var o = document.createElement('option'); o.value = q[0]; o.textContent = q[1]; if (q[0] === (x.branch_id || '')) o.selected = true; bs.appendChild(o); });
+          bs.onchange = function () { x.branch_id = bs.value; }; r.appendChild(bs);
+        }
+        list.appendChild(r);
       });
     }
     draw();
@@ -133,7 +141,7 @@ dcModule('CampView', function () {
   function paint() {
     var keep = ov.scrollTop; root.innerHTML = '';
     var hd = mk('div', 'hd'); hd.appendChild(mk('h2', '', '📣 Kampanye iklan')); var cb = mk('button', '', '‹ Kembali'); cb.type = 'button'; cb.onclick = close; hd.appendChild(cb); root.appendChild(hd);
-    root.appendChild(mk('div', 'note', 'Pesanan dihitung per kampanye dari kolom "Kampanye iklan" di form pesanan. Kolom itu terisi otomatis kalau chat yang ditempel ke ✨ AI memuat emoji kampanye. Pesanan yang dibatalkan tidak dihitung. Jumlah klik iklan tetap dilihat di Google Ads; di sini yang terlihat jumlah nota dan omzetnya. Hasilnya perkiraan, bukan 100% presisi: pelanggan yang menghapus emoji atau memesan dari kontak lama tidak bertanda.'));
+    root.appendChild(mk('div', 'note', 'Dihitung dari kolom "Kampanye iklan" di form pesanan (terisi otomatis bila chat memuat emoji kampanye). Pesanan batal tidak dihitung. Jumlah klik iklan dilihat di Google Ads.'));
     root.appendChild(mk('div', 'sc', '📍 Laporan untuk: ' + scopeName()));
     var f = mk('div', 'card'); f.appendChild(mk('h3', '', 'Periode'));
     var g = mk('div', 'flt');
@@ -152,7 +160,7 @@ dcModule('CampView', function () {
     f.appendChild(ch); root.appendChild(f);
 
     var H = mk('div', 'grid'); root.appendChild(H);
-    (S.data.campaigns || []).forEach(function (c) { card(c.emoji, c.name, 'Kode ' + c.code, c.code, H); });
+    (S.data.campaigns || []).forEach(function (c) { card(c.emoji, c.name, 'Kode ' + c.code + (c.branch_id ? ' · khusus ' + ((DC.bname && DC.bname(c.branch_id)) || c.branch_id) : ''), c.code, H); });
     card('📣', 'Google Ads tanpa kampanye', 'Asal Google Ads, kampanye tidak diketahui', '_ads', H);
     card('🧾', 'Sumber lain', 'Instagram, referral, datang langsung, partner, dan lainnya', '_other', H);
     if (S.data.multi && (S.data.by_branch || []).length) {

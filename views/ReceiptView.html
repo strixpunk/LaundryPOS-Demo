@@ -19,10 +19,29 @@ dcModule('ReceiptView', function () {
   var FONT = 'Arial, "Segoe UI", Helvetica, sans-serif';   // Arial: tebal & jelas di semua perangkat
   var PAYM_EN = { cash: 'Cash', transfer: 'Transfer', qris: 'QRIS' };
 
-  function enMoney(n) { return 'Rp ' + Number(n).toLocaleString('en-US'); }
+
+  // ----- bahasa nota: id (bawaan demo) atau en (Developer Options → Bahasa nota) -----
+  var RL = 'id';
+  var TRD = [['Must be weighed first to determine the price','Harus ditimbang dulu untuk menentukan harga'],['Price to be confirmed after weighing','Harga dipastikan setelah ditimbang'],
+    ['Counted from when we receive your items','Dihitung sejak barang kami terima'],['Please pay when you pick up your laundry.','Mohon bayar saat mengambil cucian.'],
+    ['Please pay when your laundry is delivered.','Mohon bayar saat cucian diantar.'],['Thank you for your payment!','Terima kasih atas pembayarannya!'],
+    ['This order has been cancelled.','Pesanan ini dibatalkan.'],['We appreciate your trust.','Terima kasih atas kepercayaan Anda.'],['Thank you for choosing ','Terima kasih telah memilih '],
+    ['minimum charge applies','berlaku tarif minimum'],['rounded up to 0.5 kg','dibulatkan ke 0,5 kg'],['rounded up','dibulatkan'],['Estimated ready in ','Perkiraan selesai dalam '],
+    ['Estimated delivery','Perkiraan antar'],['Actual weight','Berat aktual'],['Number of bags','Jumlah tas'],['Bag color','Warna tas'],['Invoice No.','No. Tagihan'],['Receipt No.','No. Nota'],
+    ['Awaiting payment','Menunggu pembayaran'],['Paid in full','Lunas'],['After weighing','Setelah ditimbang'],['Total due','Total tagihan'],['Extra fee','Biaya tambahan'],['Not paid','Belum dibayar'],
+    ['PAID ✓','LUNAS ✓'],['UNPAID','BELUM LUNAS'],['CANCELLED','DIBATALKAN'],['INVOICE','TAGIHAN'],['RECEIPT','NOTA'],['Refunded','Dikembalikan'],['Collected','Diterima'],
+    ['Delivery (','Antar ('],['Discount','Diskon'],['Subtotal','Subtotal'],['Payment','Pembayaran'],['Customer','Pelanggan'],['Property','Properti'],['Room','Kamar'],['Date','Tanggal'],
+    ['Note: ','Catatan: '],['Actual ','Aktual '],['Free','Gratis'],['Paid','Dibayar'],['Black','Hitam'],['Blue','Biru'],['Cash','Tunai'],['minutes','menit'],['hours','jam'],['hour','jam'],
+    ['pairs','pasang'],['pair','pasang'],['6-12 jam','6-12 jam']];
+  function tr(s) {
+    if (RL === 'en' || s == null) return s; s = String(s);
+    for (var i = 0; i < TRD.length; i++) { var k = TRD[i][0]; if (s.indexOf(k) < 0) continue; s = /^[A-Za-z]+$/.test(k) ? s.replace(new RegExp('\\b' + k + '\\b', 'g'), TRD[i][1]) : s.split(k).join(TRD[i][1]); }
+    return s;
+  }
+  function enMoney(n) { return 'Rp ' + Number(n).toLocaleString(RL === 'en' ? 'en-US' : 'id-ID'); }
   function enDate(iso) {
     try {
-      return new Date(iso).toLocaleString('en-GB', { timeZone: (window.DC_TZ || 'Asia/Makassar'), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+      return new Date(iso).toLocaleString(RL === 'en' ? 'en-GB' : 'id-ID', { timeZone: (window.DC_TZ || 'Asia/Makassar'), day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
     } catch (e) { return ''; }
   }
   function enDuration(m) {
@@ -38,7 +57,7 @@ dcModule('ReceiptView', function () {
   function fmtNum(n) { return String(Number(n)); }
 
   function fitFont(ctx, text, weight, size, maxW, min) {
-    var s = size;
+    text = tr(text); var s = size;
     function f() { return (weight ? weight + ' ' : '') + s + 'px ' + FONT; }
     ctx.font = f();
     while (ctx.measureText(text).width > maxW && s > (min || 12)) { s -= 1; ctx.font = f(); }
@@ -69,18 +88,18 @@ dcModule('ReceiptView', function () {
 
   // Menggambar nota di ctx dan mengembalikan tinggi total (lebar tetap 600).
   function layoutReceipt(ctx, R) {
-    var W = 600, P = 34, y;
+    var W = 600, P = 34, y; RL = (R.biz && R.biz.receipt_lang === 'en') ? 'en' : 'id';
     var d = R.d, o = d.order, c = d.customer, pay = d.payment || {}, unpaid = !!R.unpaid;
     var cancelled = !!R.cancelled, wasPaid = pay.status === 'lunas', invoiceLike = unpaid || (cancelled && !wasPaid);
 
     function txt(s, x, yy, font, color, align) {
-      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
+      s = tr(s); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic';
       ctx.fillText(s, x, yy);
     }
     function hr(yy) { ctx.fillStyle = PP.line; ctx.fillRect(P, yy, W - 2 * P, 2); }
     function row(label, value, bold) {
       ctx.font = '21px ' + FONT;
-      var lw = ctx.measureText(label).width;
+      var lw = ctx.measureText(tr(label)).width;
       var f = fitFont(ctx, value, bold ? 'bold' : '', 21, W - 2 * P - lw - 20, 12);
       txt(label, P, y, '21px ' + FONT, PP.label);
       txt(value, W - P, y, f, PP.ink, 'right');
@@ -299,7 +318,12 @@ dcModule('ReceiptView', function () {
     var o = d.order, c = d.customer, waNum = digits(c.whatsapp);
     var name = (cancelled ? 'nota-batal-' : invoice ? 'tagihan-' : 'nota-') + o.order_code + '.jpg';
     var bizName = b.business_name || '[Brand Anda]';
-    var text = cancelled
+    var ID = b.receipt_lang !== 'en';
+    var text = ID ? (cancelled
+      ? 'Halo ' + c.full_name + ', pesanan ' + o.order_code + ' di ' + bizName + ' sudah dibatalkan.' + (d.refund_total > 0 ? ' Dana ' + enMoney(d.refund_total) + ' sudah dikembalikan.' : '') + ' Terima kasih.'
+      : invoice
+      ? 'Halo kak! 😊\n\nBerikut nota tagihan laundry-nya ya.\n\nTerima kasih sudah memilih ' + bizName + '! 💜'
+      : 'Pembayaran sudah kami terima, terima kasih! 😊🙏\n\nTerima kasih atas kepercayaannya pada ' + bizName + '. Semoga harinya menyenangkan! 💜') : cancelled
       ? 'Hello ' + c.full_name + ', your order ' + o.order_code + ' with ' + bizName + ' has been cancelled.' + (d.refund_total > 0 ? ' A refund of ' + enMoney(d.refund_total) + ' has been processed.' : '') + ' Thank you.'
       : invoice
       ? 'Hello! 😊\n\nHere is your laundry invoice for your reference.\n\nThank you for choosing ' + bizName + '! 💜'

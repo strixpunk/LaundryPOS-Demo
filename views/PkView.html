@@ -42,6 +42,13 @@
 #dcPk .ev{display:flex;gap:10px;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px dashed #e8f6f4;color:#45665f}
 #dcPk .ev:last-child{border-bottom:0}
 #dcPk .ev i{font-style:normal;color:#75968f;white-space:nowrap;font-size:12px}
+#dcPk .chart{margin:6px 0 2px}#dcPk svg.trend{width:100%;height:auto;display:block}#dcPk svg.trend rect{fill:#9fd3cb}#dcPk svg.trend rect.td{fill:#0e5a53}#dcPk svg.trend text{font-size:9px;fill:#75968f}#dcPk svg.trend line{stroke:#e2eae8}
+#dcPk .tsum{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#56756e;margin-top:4px}#dcPk .tsum b{color:#13302c;margin-left:4px}
+#dcPk .bkl{margin:8px 0}#dcPk .bk{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #edf3f1}#dcPk .bk:first-child{border-top:0}
+#dcPk .bk .bi{flex:1;min-width:0}#dcPk .bk .bi b{display:block;font-size:14px}#dcPk .bk .bi small{display:block;font-size:12px;color:#75968f}
+#dcPk .bk button{margin:0;white-space:nowrap}
+#dcPk .bka{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#dcPk .bka button{margin:0;width:100%}#dcPk .bka button.pri{grid-column:1/-1;background:var(--pri,#0e5a53);color:#fff}
+@media (max-width:420px){#dcPk .bk{flex-wrap:wrap}#dcPk .bk .bi{flex-basis:100%}}
 #dcPk .pg{height:8px;border-radius:6px;background:#e8f6f4;margin:10px 0 4px;overflow:hidden}
 #dcPk .pg i{display:block;height:100%;background:#2a8c82;width:0;transition:width .2s}
 #dcPk .ms{font-size:13px;min-height:18px;margin-top:6px;color:#45665f}
@@ -84,7 +91,7 @@
 dcModule('PkView', function () {
   var DC = window.DC = window.DC || {};
   var ov = mk('div'); ov.id = 'dcPkOv'; var root = mk('div'); root.id = 'dcPk'; ov.appendChild(root); document.body.appendChild(ov);
-  var P = { d: null, loading: false, bkMsg: '', bkOk: true, bkBusy: false, bkPct: 0, bkTxt: '' };
+  var P = { d: null, loading: false, bkMsg: '', bkOk: true, bkBusy: false, bkPct: 0, bkTxt: '', tr: 'income' };
   function rr() { return DC.realRole ? DC.realRole() : (state.user && state.user.role); }
   function rp(n) { n = Number(n || 0); return (n < 0 ? '-' : '') + 'Rp ' + Math.abs(n).toLocaleString('id-ID'); }
   function nf(n) { return Number(n || 0).toLocaleString('id-ID'); }
@@ -196,11 +203,51 @@ dcModule('PkView', function () {
       if (!d.users[x[0]]) return; var sp = mk('span', '', x[1] + ' '); sp.appendChild(mk('b', '', d.users[x[0]])); ch.appendChild(sp); });
     u.appendChild(ch); root.appendChild(u);
 
+    // tren 14 hari
+    var T = d.trend || [];
+    if (T.length) {
+      var tc = sec('Tren 14 hari'), sg = mk('div', 'seg');
+      [['income', 'Pemasukan'], ['orders', 'Pesanan']].forEach(function (x) { sg.appendChild(btn(P.tr === x[0] ? 'on' : '', x[1], function () { P.tr = x[0]; paint(); })); });
+      tc.querySelector('h3').appendChild(sg);
+      var key = P.tr, vals = T.map(function (t) { return Number(t[key] || 0); }), mxv = Math.max.apply(null, vals.concat([1])), sum = vals.reduce(function (a, b) { return a + b; }, 0);
+      var W = 336, H = 120, bw = W / T.length, svg = '<svg viewBox="0 0 ' + W + ' ' + (H + 18) + '" class="trend" role="img" aria-label="Grafik ' + (key === 'income' ? 'pemasukan' : 'pesanan') + ' 14 hari">';
+      T.forEach(function (t, i) {
+        var v = vals[i], h = v ? Math.max(3, Math.round(v / mxv * (H - 14))) : 0, x = i * bw + bw * .18, last = i === T.length - 1;
+        svg += '<rect x="' + x.toFixed(1) + '" y="' + (H - h) + '" width="' + (bw * .64).toFixed(1) + '" height="' + h + '" rx="3" class="' + (last ? 'td' : '') + '"><title>' + t.date.slice(8) + '/' + t.date.slice(5, 7) + ': ' + (key === 'income' ? rp(v) : nf(v) + ' pesanan') + '</title></rect>';
+        if (i % 2 === (T.length - 1) % 2) svg += '<text x="' + (i * bw + bw / 2).toFixed(1) + '" y="' + (H + 14) + '" text-anchor="middle">' + Number(t.date.slice(8)) + '</text>';
+      });
+      svg += '<line x1="0" x2="' + W + '" y1="' + H + '" y2="' + H + '"/></svg>';
+      var ch2 = mk('div', 'chart'); ch2.innerHTML = svg; tc.appendChild(ch2);
+      var fs = mk('div', 'tsum');
+      fs.appendChild(mk('span', '', 'Total ')); fs.lastChild.appendChild(mk('b', '', key === 'income' ? rp(sum) : nf(sum)));
+      fs.appendChild(mk('span', '', 'Rata-rata/hari ')); fs.lastChild.appendChild(mk('b', '', key === 'income' ? rp(Math.round(sum / T.length)) : (sum / T.length).toLocaleString('id-ID', { maximumFractionDigits: 1 })));
+      tc.appendChild(fs); root.appendChild(tc);
+    }
+
     // backup
-    var B = d.backup, bc = sec('Backup data', B.last_at ? 'terakhir ' + stamp(B.last_at) + (B.info ? ' · ' + B.info : '') : 'belum pernah');
-    bc.appendChild(mk('p', 'sub', 'Mengunduh satu berkas JSON berisi semua tabel data (' + B.tables.length + ' tabel). Tidak ikut: sandi dan sesi login, kunci/token, foto bukti dan foto absen. Simpan berkas di tempat aman, isinya data pelanggan.'));
-    var bb = btn('pri', P.bkBusy ? 'Sedang mengunduh…' : '⬇ Unduh backup sekarang', function () { backup(); }); bb.disabled = P.bkBusy; bc.appendChild(bb);
-    var pg = mk('div', 'pg'); var pi = mk('i'); pi.style.width = P.bkPct + '%'; pg.appendChild(pi); if (P.bkBusy) bc.appendChild(pg);
+    var B = d.backup, SB = d.server_backup || { items: [] };
+    var bc = sec('Backup data', SB.auto ? 'otomatis tiap malam · simpan ' + SB.keep + ' terakhir' : 'otomatis: OFF');
+    bc.appendChild(mk('p', 'sub', 'Server menyimpan salinan data tiap malam. Anda juga bisa membuat salinan sekarang, mengunduhnya, atau memulihkan data yang terhapus. Memulihkan hanya MENAMBAH data yang hilang, tidak menimpa data yang ada.'));
+    var bl = mk('div', 'bkl');
+    if (!SB.items.length) bl.appendChild(mk('p', 'mut', 'Belum ada backup di server.'));
+    SB.items.forEach(function (b) {
+      var r = mk('div', 'bk'), info = mk('div', 'bi');
+      info.appendChild(mk('b', '', stamp(b.created_at)));
+      info.appendChild(mk('small', '', (b.kind === 'manual' ? 'Manual · ' + b.by_name : 'Otomatis') + ' · ' + nf(b.rows) + ' baris · ' + sz(b.size)));
+      r.appendChild(info);
+      r.appendChild(btn('sm', '⬇ Unduh', function () { srvGet(b); }));
+      r.appendChild(btn('sm', '♻️ Pulihkan', function () { restore({ backup_id: b.backup_id }, 'backup ' + stamp(b.created_at)); }));
+      bl.appendChild(r);
+    });
+    bc.appendChild(bl);
+    var ba = mk('div', 'bka');
+    var bn = btn('pri', P.bkBusy ? 'Sedang memproses…' : '💾 Backup sekarang', function () { srvNow(); }); bn.disabled = P.bkBusy; ba.appendChild(bn);
+    var bb = btn('', '⬇ Unduh semua data (lengkap)', function () { backup(); }); bb.disabled = P.bkBusy; ba.appendChild(bb);
+    var fl = mk('input'); fl.type = 'file'; fl.accept = '.json,application/json'; fl.style.display = 'none'; fl.onchange = function () { fromFile(fl); };
+    ba.appendChild(fl); ba.appendChild(btn('', '♻️ Pulihkan dari berkas', function () { fl.click(); }));
+    bc.appendChild(ba);
+    bc.appendChild(mk('p', 'sub', 'Unduh lengkap: ' + B.tables.length + ' tabel' + (B.last_at ? ', terakhir ' + stamp(B.last_at) : '') + '. Tidak ikut: sandi, sesi login, kunci/token, foto bukti dan foto absen. Simpan berkas di tempat aman.'));
+    var pg = mk('div', 'pg'); var pi = mk('i'); pi.style.width = P.bkPct + '%'; pg.appendChild(pi); if (P.bkBusy && P.bkPct) bc.appendChild(pg);
     var ms = mk('div', 'ms ' + (P.bkMsg ? (P.bkOk ? 'ok' : 'er') : ''), P.bkBusy ? P.bkTxt : P.bkMsg); ms.id = 'pkBkMs'; bc.appendChild(ms);
     root.appendChild(bc);
 
@@ -216,6 +263,43 @@ dcModule('PkView', function () {
     ov.scrollTop = keep;
   }
 
+  function sz(n) { n = Number(n || 0); return n > 1048576 ? (n / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function fname(pre) { var dt = new Date(Date.now() + tzo()), p = function (x) { return String(x).padStart(2, '0'); }; return pre + dt.getUTCFullYear() + p(dt.getUTCMonth() + 1) + p(dt.getUTCDate()) + '-' + p(dt.getUTCHours()) + p(dt.getUTCMinutes()) + '.json'; }
+  async function srvNow() {
+    if (P.bkBusy) return; P.bkBusy = true; P.bkPct = 0; P.bkTxt = 'Membuat backup di server…'; P.bkMsg = ''; paint();
+    var r = await call('dev.srvBackupNow', {}, { quiet: true });
+    P.bkBusy = false; P.bkOk = r.ok; P.bkMsg = r.ok ? '✓ Backup dibuat: ' + nf(r.data.rows) + ' baris (' + sz(r.data.size) + ').' : ((r.error && r.error.message) || 'Backup gagal.');
+    await load(true); paint();
+  }
+  async function srvGet(b) {
+    if (P.bkBusy) return; P.bkBusy = true; P.bkTxt = 'Mengunduh backup…'; P.bkMsg = ''; paint();
+    var r = await call('dev.srvBackupGet', { backup_id: b.backup_id }, { quiet: true });
+    P.bkBusy = false; P.bkOk = r.ok;
+    if (r.ok) { var fn = 'backup-server-' + b.created_at.replace(/[^0-9]/g, '').slice(0, 12) + '.json'; if (DC.downloadBlob) DC.downloadBlob(new Blob([JSON.stringify(r.data.file)], { type: 'application/json' }), fn); P.bkMsg = '✓ Diunduh: ' + fn; }
+    else P.bkMsg = (r.error && r.error.message) || 'Gagal mengunduh.';
+    paint();
+  }
+  function restore(payload, label) {
+    if (!DC.pwPopup) return;
+    DC.pwPopup({ title: '♻️ Pulihkan data', ok: 'Pulihkan',
+      warn: 'Memulihkan dari ' + label + '. Hanya data yang HILANG yang ditambahkan kembali (pesanan, pelanggan, pembayaran, dll). Data yang ada sekarang tidak ditimpa dan tidak dihapus. Akun pengguna tidak ikut dipulihkan.',
+      run: function (pw) { return call('dev.restore', Object.assign({ password: pw }, payload), { quiet: true }); },
+      done: async function (x) {
+        var d = x.data, per = (d.per_table || []).map(function (t) { return t.table + ' ' + nf(t.added); }).join(', '), fl = Object.keys(d.failed || {});
+        P.bkOk = !fl.length; P.bkMsg = (d.added ? '✓ Dipulihkan: ' + nf(d.added) + ' baris ditambahkan (' + per + ').' : '✓ Tidak ada data yang hilang, tidak ada yang ditambahkan.') + (fl.length ? ' Gagal: ' + fl.join(', ') + '.' : '');
+        await load(true); paint();
+      } });
+  }
+  function fromFile(inp) {
+    var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var j; try { j = JSON.parse(rd.result); } catch (e) { P.bkOk = false; P.bkMsg = 'Berkas bukan backup yang valid.'; paint(); return; }
+      if (!j || typeof (j.data || j) !== 'object') { P.bkOk = false; P.bkMsg = 'Berkas bukan backup yang valid.'; paint(); return; }
+      restore({ data: j }, 'berkas ' + f.name);
+    };
+    rd.readAsText(f);
+  }
   function setBk(pct, txt) { P.bkPct = pct; P.bkTxt = txt; var m = document.getElementById('pkBkMs'); if (m) m.textContent = txt; var i = root.querySelector('.pg i'); if (i) i.style.width = pct + '%'; }
   async function backup() {
     if (P.bkBusy) return; P.bkBusy = true; P.bkMsg = ''; P.bkOk = true; setBk(0, 'Menyiapkan…'); paint();
@@ -233,8 +317,7 @@ dcModule('PkView', function () {
       }
       var iso = new Date().toISOString(), meta = { app: 'laundry-pos-demo', generated_at: iso, tables: done, rows: rows, note: 'Tanpa sandi, sesi, kunci/token, foto bukti dan foto absen.' };
       var blob = new Blob([JSON.stringify({ meta: meta, data: out })], { type: 'application/json' });
-      var dt = new Date(Date.now() + tzo()), p = function (x) { return String(x).padStart(2, '0'); };
-      var fn = 'backup-' + dt.getUTCFullYear() + p(dt.getUTCMonth() + 1) + p(dt.getUTCDate()) + '-' + p(dt.getUTCHours()) + p(dt.getUTCMinutes()) + '.json';
+      var fn = fname('backup-');
       if (DC.downloadBlob) DC.downloadBlob(blob, fn);
       var f = await call('dev.backupDone', { tables: done, rows: rows }, { quiet: true });
       P.bkOk = true; P.bkMsg = '✓ Selesai: ' + done + ' tabel, ' + nf(rows) + ' baris → ' + fn + (f.ok ? '' : ' (waktu backup gagal dicatat)');

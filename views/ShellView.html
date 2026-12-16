@@ -100,6 +100,20 @@ body.dc-chip div.brand .rolebadge { font-size:10px; letter-spacing:.06em; paddin
 #dcNav button.it.danger { background:transparent; color:#b3261e; }
 #dcNav button.it.danger .ic { background:#fdecea; color:#b3261e; }
 #dcNav .sep { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:14px 12px 4px; font-weight:700; }
+
+/* ---- tahap 2: jam mengambang ringkas di HP, judul cabang Dispatch jadi subjudul ---- */
+@media (max-width:600px){
+  #clk { left:6px; bottom:6px; }
+  #clk div { padding:2px 7px 2px 4px !important; gap:4px !important; border-radius:9px !important; opacity:.82 !important; box-shadow:0 2px 8px rgba(19,48,44,.18) !important; }
+  #clk b { font-size:9px !important; min-width:0 !important; padding:2px 4px !important; }
+  #clk span { font-size:12.5px !important; }
+  #clk small, #clk i { display:none !important; }
+  html.dc-pg #clk { display:none !important; }
+}
+#dBr.dsp-brand { font-size:13.5px !important; font-weight:700 !important; color:var(--pri) !important; background:none !important; border:0 !important;
+  padding:0 !important; margin:-2px 0 10px !important; box-shadow:none !important; text-align:left !important; }
+#dBr.dsp-brand small { display:none !important; }
+#dBr.dsp-brand.hidden { display:none !important; }
 </style>
 <script>
 dcModule('ShellView', function () {

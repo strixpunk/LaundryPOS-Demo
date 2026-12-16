@@ -205,7 +205,7 @@ dcModule('DispatchView', function () {
     return new Promise(function (resolve) {
       var ov = mk('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow:auto;padding:16px';
       var box = mk('div', 'dsp-card'); box.style.cssText = 'max-width:520px;margin:0 auto;background:#fff'; ov.appendChild(box);
-      var gps = null, photo = '';
+      var gps = null, photo = '', need = !(K.data && K.data.gps_required === false);
       function end(v) { try { document.body.removeChild(ov); } catch (e) {} resolve(v); }
       box.appendChild(mk('div', 'ln', '🚪 Pelanggan tidak ada · ' + t.order_code));
       box.appendChild(mk('div', 'ln mut', 'Sudah coba hubungi lewat WA atau telepon? Tulis alasannya. Admin akan diberi tahu dan menjadwalkan ulang.'));
@@ -217,12 +217,12 @@ dcModule('DispatchView', function () {
       var go = mk('button', '', 'Kirim laporan'); go.style.cssText = 'display:block;width:100%;margin-top:8px'; go.disabled = true; box.appendChild(go);
       var cn = mk('button', 'ghost', 'Batal'); cn.style.cssText = 'display:block;width:100%;margin-top:8px'; box.appendChild(cn);
       function findGps() {
-        gps = null; go.disabled = true; rg.style.display = 'none'; gl.textContent = '📍 Mencari GPS…';
-        if (!navigator.geolocation) { gl.textContent = '❌ HP ini tidak punya GPS. Laporan tidak bisa dikirim.'; rg.style.display = ''; return; }
+        gps = null; go.disabled = need; rg.style.display = 'none'; gl.textContent = '📍 Mencari GPS…' + (need ? '' : ' (tidak wajib, mode tes)');
+        if (!navigator.geolocation) { gl.textContent = need ? '❌ HP ini tidak punya GPS. Laporan tidak bisa dikirim.' : 'ℹ️ GPS tidak tersedia (tidak wajib, mode tes).'; rg.style.display = need ? '' : 'none'; return; }
         navigator.geolocation.getCurrentPosition(function (g) {
           gps = { lat: g.coords.latitude.toFixed(6), lng: g.coords.longitude.toFixed(6) };
           gl.textContent = '✅ GPS didapat (akurasi sekitar ' + Math.round(g.coords.accuracy || 0) + ' m)'; go.disabled = false;
-        }, function () { gl.textContent = '❌ GPS belum aktif. Nyalakan lokasi (GPS) di HP dan izinkan akses lokasi, lalu tekan "Coba GPS lagi". GPS wajib.'; rg.style.display = ''; },
+        }, function () { gl.textContent = need ? '❌ GPS belum aktif. Nyalakan lokasi (GPS) di HP dan izinkan akses lokasi, lalu tekan "Coba GPS lagi". GPS wajib.' : 'ℹ️ GPS belum aktif (tidak wajib, mode tes). Laporan tetap bisa dikirim.'; rg.style.display = ''; },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
       }
       rg.onclick = findGps;
@@ -231,8 +231,8 @@ dcModule('DispatchView', function () {
       go.onclick = function () {
         var rs = ta.value.trim();
         if (rs.length < 5) { ms.textContent = 'Isi alasan dulu (minimal 5 huruf).'; return; }
-        if (!gps) { ms.textContent = 'GPS wajib aktif.'; return; }
-        end({ reason: rs, lat: gps.lat, lng: gps.lng, photo: photo });
+        if (!gps && need) { ms.textContent = 'GPS wajib aktif.'; return; }
+        end({ reason: rs, lat: gps ? gps.lat : '', lng: gps ? gps.lng : '', photo: photo });
       };
       cn.onclick = function () { end(null); };
       document.body.appendChild(ov); findGps();
