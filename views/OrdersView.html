@@ -1465,8 +1465,27 @@ dcModule('OrdersView', function () {
     }
 
     box.appendChild(mk('h3', 'sec', 'Jadwal'));
+    function schedBtn(kind) {
+      if (!DC.isEditor() || d.deleted || ['Selesai', 'Dibatalkan'].indexOf(o.status) >= 0) return;
+      var isPk = kind === 'pickup', cur = isPk ? o.pickup_scheduled_at : o.current_delivery_at;
+      box.appendChild(smallBtn(isPk ? 'Ubah jadwal pickup' : 'Ubah jadwal delivery', function () {
+        askReason({
+          title: isPk ? 'Ubah jadwal pickup' : 'Ubah jadwal delivery',
+          text: 'Sekarang: ' + (cur ? fdate(cur) : 'belum diatur') + '. ' + (isPk ? 'Pickup tidak boleh lebih akhir dari jadwal delivery.' : 'Delivery tidak boleh lebih awal dari jadwal pickup.') + ' Kalau kurir sudah memegang tugasnya, jadwal di tugasnya ikut berubah dan kurir diberi tahu.',
+          needReason: false, go: 'Simpan jadwal',
+          input: { type: 'datetime-local', label: 'Tanggal dan jam baru', value: toLocalInput(cur) },
+          extra: { label: 'Alasan perubahan', placeholder: 'Contoh: pelanggan minta diantar sore', required: true, caps: false, need: 'Isi alasan perubahan jadwal.' },
+          run: function (val, amt, why) {
+            if (!val) return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Isi tanggal dan jam baru.' } });
+            return call('orders.setSched', { order_id: o.order_id, type: kind, at: val, reason: why });
+          },
+          done: function (data) { DC.showDetail(data, (isPk ? 'Jadwal pickup' : 'Jadwal delivery') + ' diubah.'); }
+        });
+      }));
+    }
     box.appendChild(DC.kv('Dibuat', fdate(o.created_at) + (d.created_by_name ? ' oleh ' + d.created_by_name : '')));
     if (o.fulfillment === 'pickup_delivery') box.appendChild(DC.kv('Jadwal pickup', fdate(o.pickup_scheduled_at)));
+    if (o.fulfillment === 'pickup_delivery') schedBtn('pickup');
     box.appendChild(DC.kv('Diterima outlet', fdate(o.outlet_received_at)));
     box.appendChild(DC.kv(partner ? 'Estimasi antar (manual)' : 'Estimasi selesai', fdate(o.est_completion_at)));
     if (partner && DC.isEditor() && !d.deleted && ['Selesai', 'Dibatalkan'].indexOf(o.status) < 0) {
@@ -1483,6 +1502,7 @@ dcModule('OrdersView', function () {
       }));
     }
     if (o.fulfillment === 'pickup_delivery') box.appendChild(DC.kv('Jadwal delivery', fdate(o.current_delivery_at)));
+    if (o.fulfillment === 'pickup_delivery') schedBtn('delivery');
     if (o.notes) box.appendChild(DC.kv('Catatan', o.notes));
     if (!d.deleted) {
       box.appendChild(DC.kv('Catatan tambahan', o.extra_notes || '-'));
@@ -1940,7 +1960,7 @@ dcModule('OrdersView', function () {
     $('odRsAmtWrap').classList.toggle('hidden', !o.amount);
     var xw = $('odRsXWrap'), xi = $('odRsX'), xs = $('odRsXSel'); xw.classList.toggle('hidden', !o.extra);
     if (o.extra) {
-      $('odRsXLabel').textContent = o.extra.label; xi.value = ''; xi.placeholder = o.extra.placeholder || '';
+      $('odRsXLabel').textContent = o.extra.label; xi.value = ''; xi.setAttribute('autocapitalize', o.extra.caps === false ? 'sentences' : 'characters'); xi.placeholder = o.extra.placeholder || '';
       xs.innerHTML = '';
       (o.extra.options || []).forEach(function (op) { var e = document.createElement('option'); e.value = op[0]; e.textContent = op[1]; xs.appendChild(e); });
       xs.classList.toggle('hidden', !o.extra.options); xi.classList.toggle('hidden', !!o.extra.options);
