@@ -62,6 +62,7 @@
     <button id="btnSlCfSave">Simpan</button>
     <button id="btnSlCfBack" class="ghost">Batal</button>
     <div id="slCfMsg" class="msg"></div>
+    <div id="slCfDup" class="hidden"></div>
   </div>
 
   <div id="v-ai" class="card hidden">
@@ -448,7 +449,37 @@ dcModule('SalesView', function () {
     q = q.trim().toLowerCase();
     if (!q) return true;
     var qd = digits(q);
-    return c.full_name.toLowerCase().indexOf(q) >= 0 || (qd.length >= 3 && c.whatsapp.indexOf(qd) >= 0);
+    return c.full_name.toLowerCase().indexOf(q) >= 0 || (qd.length >= 3 && (c.whatsapp.indexOf(qd) >= 0 || c.whatsapp.indexOf(waNorm(qd)) >= 0));
+  }
+  // Sama dengan aturan server (dc_wa_norm): hanya angka, awalan 0 jadi 62.
+  function waNorm(v) { var d = String(v || '').replace(/[^\d]/g, ''); if (d.charAt(0) === '0') d = '62' + d.slice(1); return d; }
+
+  // Nomor sudah dipakai: tampilkan semua pemiliknya (daftar segar dari server) + tombol pintas.
+  // Nomor ganda BOLEH (orang berbeda, mis. satu HP dipakai bersama): "Tetap simpan" mengirim ulang dengan allow_duplicate.
+  async function showWaOwner(wa, payload) {
+    var box = $('slCfDup'); box.textContent = ''; box.classList.add('hidden');
+    var r = await call('customers.list', {}, { quiet: true });
+    if (!r || !r.ok) return;
+    var n = waNorm(wa), mine = custForm.id, os = (r.data || []).filter(function (c) { return c.whatsapp === n && c.customer_id !== mine; });
+    if (!os.length) return;
+    box.className = 'info'; box.style.marginTop = '8px';
+    box.appendChild(mk('div', '', os.length > 1 ? 'Nomor ini dipakai ' + os.length + ' pelanggan:' : 'Nomor ini dipakai:'));
+    os.forEach(function (o) {
+      var line = mk('div', '', '• ' + o.full_name + (o.address ? ' · ' + o.address : '')); line.style.marginTop = '4px'; box.appendChild(line);
+      if (custForm.partner) return;
+      var bt = mk('button', 'sm', custForm.fromOrder ? 'Pakai ' + o.full_name : 'Lihat ' + o.full_name); bt.type = 'button'; bt.style.margin = '4px 6px 0 0';
+      bt.onclick = function () {
+        if (custForm.fromOrder) {
+          if (!cust.some(function (c) { return c.customer_id === o.customer_id; })) cust.push(o);
+          chosen = o; renderChosen(); show('v-ordnew');
+        } else { custShowDeleted = false; $('slCustFilter').value = 'active'; DC.openCust().then(function () { $('slCustSearch').value = o.whatsapp; renderCust(); }); }
+      };
+      box.appendChild(bt);
+    });
+    var keep = mk('button', 'ghost sm', 'Tetap simpan, orang berbeda'); keep.type = 'button'; keep.style.marginTop = '8px'; keep.style.display = 'block';
+    keep.onclick = function () { $('slCfMsg').textContent = ''; box.classList.add('hidden'); saveCust(true); };
+    box.appendChild(keep);
+    box.classList.remove('hidden');
   }
 
   function renderCust() {
@@ -508,14 +539,16 @@ dcModule('SalesView', function () {
     $('slCfWa').value = c ? c.whatsapp : '';
     $('slCfAddr').value = c ? c.address : '';
     $('slCfNotes').value = c ? c.notes : '';
-    $('slCfMsg').textContent = '';
+    $('slCfMsg').textContent = ''; $('slCfDup').textContent = ''; $('slCfDup').classList.add('hidden');
     show('v-custform');
   }
   $('btnSlCfBack').onclick = function () { if (custForm.fromOrder) show('v-ordnew'); else DC.openCust(); };
 
-  $('btnSlCfSave').onclick = async function () {
-    var b = this; $('slCfMsg').textContent = '';
+  $('btnSlCfSave').onclick = function () { saveCust(false); };
+  async function saveCust(dup) {
+    var b = $('btnSlCfSave'); $('slCfMsg').textContent = ''; $('slCfDup').textContent = ''; $('slCfDup').classList.add('hidden');
     var payload = { full_name: $('slCfName').value, whatsapp: $('slCfWa').value, address: $('slCfAddr').value, notes: $('slCfNotes').value };
+    if (dup) payload.allow_duplicate = 'true';
     if (payload.full_name.trim().length < 2) { $('slCfMsg').textContent = 'Nama pelanggan wajib diisi.'; return; }
     if (!digits(payload.whatsapp)) { $('slCfMsg').textContent = 'Nomor WhatsApp wajib diisi.'; return; }
     if (!payload.address.trim()) { $('slCfMsg').textContent = 'Alamat wajib diisi. Pelanggan tidak bisa disimpan tanpa alamat.'; return; }
@@ -524,7 +557,7 @@ dcModule('SalesView', function () {
     if (custForm.mode === 'create') r = await call('customers.create', payload);
     else { payload.customer_id = custForm.id; r = await call('customers.update', payload); }
     busy(b, false, 'Simpan');
-    if (!r.ok) { handleErr(r, 'slCfMsg'); return; }
+    if (!r.ok) { handleErr(r, 'slCfMsg'); if (r.error && r.error.code === 'DUPLICATE' && /WhatsApp/i.test(r.error.message || '')) showWaOwner(payload.whatsapp, payload); return; }
     if (custForm.partner) { partnerCust = r.data; renderPartnerCard(); show('v-ordnew'); }
     else if (custForm.fromOrder) {
       if (custForm.mode === 'create') cust.push(r.data);
@@ -958,12 +991,16 @@ dcModule('SalesView', function () {
     var r = await call('ai.parse', { text: aiTxt, img: img || '', mime: 'image/jpeg', camps: campaigns });
     busy(b, false, 'Baca dengan AI');
     if (!r.ok) { handleErr(r, 'slAiMsg'); return; }
-    var d = r.data;
+    var d = r.data, aiDupNote = '';
     d.items = aiItems(d);
     aiDone = true; aiLock(); $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null);
     if (d.phone) {
-      var pd = digits(d.phone), hit = cust.filter(function (c) { return c.whatsapp && pd && (c.whatsapp === pd || c.whatsapp.slice(-9) === pd.slice(-9)); })[0];
+      var pd = digits(d.phone), hits = cust.filter(function (c) { return c.whatsapp && pd && (c.whatsapp === pd || c.whatsapp.slice(-9) === pd.slice(-9)); });
+      // Nomor bisa dipakai beberapa orang: pilih otomatis hanya bila namanya cocok; bila tidak, sebut pemakai nomor.
+      var nq = String(d.name || '').trim().toLowerCase();
+      var hit = nq ? hits.filter(function (c) { var nm = c.full_name.toLowerCase(); return nm === nq || nm.indexOf(nq) >= 0 || nq.indexOf(nm) >= 0; })[0] : (hits.length === 1 ? hits[0] : null);
       if (hit) { chosen = hit; renderChosen(); }
+      else if (hits.length) aiDupNote = 'Nomor ' + d.phone + ' dipakai ' + hits.map(function (c) { return c.full_name; }).join(', ') + '. Pilih pelanggan yang benar, atau tambahkan sebagai orang berbeda.';
     }
     setMode('customer');
     if (d.location) $('slNoLoc').value = d.location;
@@ -991,7 +1028,7 @@ dcModule('SalesView', function () {
       // Pelanggan belum ada: buka form Pelanggan baru yang sudah terisi dari AI, tinggal periksa lalu Simpan.
       openCustForm('create', null, true);
       $('slCfName').value = d.name; $('slCfWa').value = d.phone ? '+' + digits(d.phone) : ''; $('slCfAddr').value = d.location || '';
-      $('slCfMsg').textContent = 'Diisi oleh AI. Periksa nama, nomor, dan alamat, lalu Simpan.';
+      $('slCfMsg').textContent = (aiDupNote ? aiDupNote + ' ' : '') + 'Diisi oleh AI. Periksa nama, nomor, dan alamat, lalu Simpan.';
     }
   };
 });
