@@ -424,6 +424,7 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
         try { var P = window.DC_PERF = window.DC_PERF || []; P.unshift({ a: action, rt: Math.round(performance.now() - t0), t: r && r._t, ok: !!(r && r.ok), at: Date.now() }); if (P.length > 60) P.length = 60; } catch (e) {}
         // data form pesanan baru bergantung pada paket, tarif, dan pelanggan: buang salinan lama bila ada perubahan
         if (r && r.ok && /^(packages|fees|settings|customers)\.(?!list|history|get)/.test(action) && window.DC && DC.dropFormCache) DC.dropFormCache();
+        if (r && !r.ok && !r.error) r = { ok: false, error: { code: 'BAD_REPLY', message: (action === 'ai.parse' ? 'AI sedang tidak bisa dipakai' : 'Balasan server tidak dikenali') + (r.code || r.status ? ' (kode ' + (r.code || r.status) + ')' : '') + '. Coba lagi sebentar atau isi manual.' } };
         if (r && r.ok && action === 'logs.list' && r.data && r.data.raw) r.data = dcLogShim(r.data);
         return r;
       });
@@ -777,7 +778,7 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261223-KP';
+  var CLIENT_BUILD = '20261223-WA2';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -827,8 +828,8 @@ window.DC_EMOJI_ICON={"✓":"check","📍":"map-pin","📷":"camera","🛵":"bik
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView', 'DispatchView', 'AbsenView', 'DevView', 'GajiView', 'CampView', 'LeadView', 'BotView', 'BranchView', 'ScopeView', 'KeuanganView', 'PkView', 'NavView', 'ThemeView', 'ShellView'];
-  var V = window.DC_BUILD || '20261223-KP';
-  window.DC_BUILD_ID = '20261223-KP';
+  var V = window.DC_BUILD || '20261223-WA2';
+  window.DC_BUILD_ID = '20261223-WA2';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
